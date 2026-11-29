@@ -89,6 +89,20 @@ def records(monkeypatch, tmp_path):
                 preprocessing_version=PREPROCESSING_VERSION,
                 sentiment_label='Positif', label_source='lexicon',
             ))
+            row_number += 1
+
+            # Anotator holdout: three human-labelled rows, one per class. These
+            # become the test set and must never enter the training pool.
+            for label in ('Negatif', 'Netral', 'Positif'):
+                db.session.add(Comment(
+                    dataset_id=dataset.id, row_number=row_number,
+                    comment_text=f'anotator {label}',
+                    cleaned_text=f'anotator {label.lower()}',
+                    preprocessing_version=PREPROCESSING_VERSION,
+                    manual_label=label, sentiment_label=label,
+                    label_source='manual', review_status='resolved',
+                ))
+                row_number += 1
             db.session.commit()
             yield app, owner.id, dataset.id
         finally:
@@ -118,9 +132,12 @@ def test_split_ratios_are_stratified_deterministic_and_exclude_review(records):
     with app.app_context():
         info = dataset_eligibility(dataset_id)
         assert info['counts'] == {'Negatif': 10, 'Netral': 10, 'Positif': 10}
-        assert info['raw'] == 32
+        # raw counts every candidate row: 30 lexicon + 2 duplicates + 3 anotator.
+        assert info['raw'] == 35
+        # unique/duplicate/conflict checks only apply to the lexicon train pool.
         assert info['unique'] == 30
         assert info['duplicates'] == 2
+        assert info['holdout_counts'] == {label: 1 for label in CLASSES}
         assert info['ready'] is True
 
         first = create_split(dataset_id, owner_id, '70:30')
@@ -129,13 +146,23 @@ def test_split_ratios_are_stratified_deterministic_and_exclude_review(records):
         assert first.split_ratio == '70:30'
         assert first.random_state == 42
         assert first.split_config['stratified'] is True
-        assert first.train_size + first.test_size == 30
-        assert first.test_size == 9
+        # Test set is the three anotator rows, one per class.
+        assert first.test_size == 3
+        assert first.split_config['holdout_rows'] == 3
+        assert first.test_distribution == {label: 1 for label in CLASSES}
+        # The linear split only carves a training slice out of the lexicon rows;
+        # the left-over lexicon rows stay as an internal validation slice.
+        assert first.train_size == 21
+        assert first.split_config['internal_rows'] == 9
         for label in CLASSES:
-            assert first.train_distribution[label] == 7
-            assert first.test_distribution[label] == 3
+            assert first.train_distribution[label] > 0
 
-        all_ids = set(first.split_indices['train'] + first.split_indices['test'])
+        all_ids = set(
+            first.split_indices['train']
+            + first.split_indices['internal']
+            + first.split_indices['holdout']
+        )
+        holdout_ids = set(first.split_indices['holdout'])
         rows = db.session.execute(db.select(Comment).filter_by(dataset_id=dataset_id)).scalars().all()
         duplicate_ids = {int(c.id) for c in rows if c.cleaned_text == 'negatif tambang satu'}
         assert len(all_ids & duplicate_ids) == 1
@@ -144,18 +171,18 @@ def test_split_ratios_are_stratified_deterministic_and_exclude_review(records):
             if c.review_status == 'review' or c.sentiment_label is None or not (c.cleaned_text or '').strip()
         }
         assert not (all_ids & excluded_ids)
+        # Anotator rows appear only in the holdout, never in training.
+        anotator_ids = {int(c.id) for c in rows if c.label_source == 'manual'}
+        assert holdout_ids == anotator_ids
+        assert not (holdout_ids & set(first.split_indices['train']))
 
-        for ratio, expected_test in (
-            ('70:30', 9), ('80:20', 6), ('90:10', 3),
-        ):
+        for ratio in ('70:30', '80:20', '90:10'):
             run = create_split(dataset_id, owner_id, ratio)
             assert run.split_ratio == ratio
-            assert run.train_size + run.test_size == 30
-            assert run.test_size == expected_test
+            assert run.test_size == 3
             for label in CLASSES:
                 assert run.train_distribution[label] > 0
-                assert run.test_distribution[label] > 0
-                assert run.train_distribution[label] + run.test_distribution[label] == 10
+                assert run.test_distribution[label] == 1
 
 
 def test_tfidf_fit_only_on_training_rows(records):
@@ -171,7 +198,7 @@ def test_tfidf_fit_only_on_training_rows(records):
         assert run.tfidf_test_shape[1] == run.tfidf_vocabulary_size
 
         train_ids = [int(value) for value in run.split_indices['train']]
-        test_ids = [int(value) for value in run.split_indices['test']]
+        test_ids = [int(value) for value in run.split_indices['holdout']]
         train_rows = comments_by_ids(train_ids)
         test_rows = comments_by_ids(test_ids)
         train_texts = [train_rows[index].cleaned_text for index in train_ids]
@@ -308,7 +335,7 @@ def test_split_excludes_stale_preprocessing_rows(records):
         assert info['ready'] is True
 
         run = create_split(dataset_id, owner_id, '70:30')
-        split_ids = set(run.split_indices['train'] + run.split_indices['test'])
+        split_ids = set(run.split_indices['train'] + run.split_indices['holdout'])
         assert stale.id not in split_ids
 
 

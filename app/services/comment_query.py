@@ -9,6 +9,7 @@ from flask_login import current_user
 from app.extensions import db
 from app.models import Comment, Dataset
 
+ALL_ROWS = 0
 PAGE_SIZE = 10
 
 LABEL_FILTERS = {'positif': 'Positif', 'negatif': 'Negatif', 'netral': 'Netral'}
@@ -77,14 +78,18 @@ def build_query(dataset_id, q, label, include_review=False):
     return query
 
 
-def paginate(dataset_id, q, label, page_arg, include_review=False):
+def paginate(dataset_id, q, label, page_arg, include_review=False, per_page=PAGE_SIZE):
+    """Page through the visible rows. ``per_page=ALL_ROWS`` returns every row."""
     base = build_query(dataset_id, q, label, include_review=include_review)
     total_filtered = db.session.scalar(db.select(db.func.count()).select_from(base.subquery()))
-    total_pages = max(1, -(-total_filtered // PAGE_SIZE))
-    page = min(max(page_arg or 1, 1), total_pages)
-    comments = db.session.execute(
-        base.order_by(Comment.row_number).offset((page - 1) * PAGE_SIZE).limit(PAGE_SIZE)
-    ).scalars().all()
+    unlimited = per_page == ALL_ROWS
+    size = PAGE_SIZE if per_page is None else max(PAGE_SIZE, per_page) if not unlimited else PAGE_SIZE
+    total_pages = 1 if unlimited else max(1, -(-total_filtered // size))
+    page = 1 if unlimited else min(max(page_arg or 1, 1), total_pages)
+    stmt = base.order_by(Comment.row_number)
+    if not unlimited:
+        stmt = stmt.offset((page - 1) * size).limit(size)
+    comments = db.session.execute(stmt).scalars().all()
     return comments, total_filtered, page, total_pages
 
 

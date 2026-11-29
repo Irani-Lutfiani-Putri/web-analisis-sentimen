@@ -149,3 +149,107 @@ def test_preprocessing_rejects_duplicate_run(dataset, monkeypatch):
     response = client.post("/preprocessing/run", data={"dataset_id": dataset.id})
     assert response.status_code == 409
     assert b"sedang berjalan" in response.data
+
+
+def test_preprocessing_rejects_unlabeled_dataset(dataset):
+    dataset.app.config["WTF_CSRF_ENABLED"] = False
+    client = login(dataset.app, "visibility@test.local")
+    response = client.post("/preprocessing/run", data={"dataset_id": dataset.id})
+    assert response.status_code == 409
+    assert b"Pelabelan Lexicon" in response.data
+    assert b"Tunggu sampai prosesnya selesai" in response.data
+
+
+def test_preprocessing_reports_label_problem_as_job_message(dataset):
+    from app.services.job_service import create_job, get_job
+    from app.services.preprocessing_service import PreprocessingError, process_dataset
+
+    with dataset.app.app_context():
+        db.session.execute(db.update(Comment).values(lexicon_processed_at=None))
+        db.session.commit()
+        job_id = create_job("preprocessing", dataset.id)
+        with pytest.raises(PreprocessingError, match="belum diberi label Lexicon"):
+            process_dataset(dataset.id)
+        assert get_job(job_id)["status"] == "queued"
+
+
+def test_manual_label_rows_do_not_block_preprocessing(dataset):
+    """An annotator dataset never runs the lexicon, so it must not be gated on it."""
+    from app.routes.preprocessing import _run_waiting_lexicon
+    from app.services.preprocessing_service import process_dataset
+
+    dataset.app.config["WTF_CSRF_ENABLED"] = False
+    with dataset.app.app_context():
+        # Every row carries a human label and none has seen the lexicon.
+        db.session.execute(
+            db.update(Comment).values(
+                lexicon_processed_at=None,
+                manual_label="Netral",
+                sentiment_label="Netral",
+                label_source="manual",
+            )
+        )
+        db.session.commit()
+        row = db.session.get(Dataset, dataset.id)
+        assert _run_waiting_lexicon(row) is False
+        assert process_dataset(dataset.id) > 0
+
+    client = login(dataset.app, "visibility@test.local")
+    response = client.post("/preprocessing/run", data={"dataset_id": dataset.id})
+    assert response.status_code == 302
+    assert b"Pelabelan Lexicon" not in response.data
+
+
+def test_unlabeled_rows_still_block_preprocessing(dataset):
+    """A real training dataset without lexicon labels must keep the guard."""
+    from app.routes.preprocessing import _run_waiting_lexicon
+
+    with dataset.app.app_context():
+        db.session.execute(db.update(Comment).values(lexicon_processed_at=None, manual_label=None))
+        db.session.commit()
+        row = db.session.get(Dataset, dataset.id)
+        assert _run_waiting_lexicon(row) is True
+
+
+def test_preprocessing_paginates_visible_rows(dataset):
+    """Page size is honoured and the total row count is exposed."""
+    from app.services.comment_query import ALL_ROWS, PAGE_SIZE, paginate
+
+    with dataset.app.app_context():
+        comments, total, page, total_pages = paginate(dataset.id, '', 'semua', 1)
+        assert len(comments) == min(total, PAGE_SIZE)
+        assert total == 3          # three rows carry a label in the fixture
+        assert page == 1
+
+        everything, total_all, page_all, pages_all = paginate(
+            dataset.id, '', 'semua', 1, per_page=ALL_ROWS
+        )
+        assert len(everything) == total_all == total
+        assert page_all == 1 and pages_all == 1
+
+
+def test_preprocessing_page_shows_total_and_pagination(dataset):
+    client = login(dataset.app, "visibility@test.local")
+    html = client.get(f"/preprocessing?dataset_id={dataset.id}").data.decode()
+    assert "Total baris dataset" in html
+    assert "Tampilkan semua" in html
+    assert "Halaman 1 dari" in html
+    assert "per_page=0" in html
+
+
+def test_preprocessing_show_all_lists_every_row(dataset):
+    """per_page=0 renders every visible row in one table."""
+    from app.services.comment_query import ALL_ROWS, paginate
+    from app.services.preprocessing_service import PREPROCESSING_VERSION
+
+    with dataset.app.app_context():
+        # Rows need cleaned_text to appear in the comparison table.
+        db.session.execute(db.update(Comment).values(
+            cleaned_text='tambang bagus', preprocessing_version=PREPROCESSING_VERSION))
+        db.session.commit()
+        _, total, _, _ = paginate(dataset.id, '', 'semua', 1, per_page=ALL_ROWS)
+    client = login(dataset.app, "visibility@test.local")
+    html = client.get(f"/preprocessing?dataset_id={dataset.id}&per_page=0").data.decode()
+    assert f"Semua {total} baris ditampilkan" in html
+    assert "Tampilkan 10 per halaman" in html
+    assert html.count('<tr>') >= total

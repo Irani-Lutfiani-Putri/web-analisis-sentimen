@@ -73,14 +73,11 @@ def test_login_and_logout_session(client):
     assert client.post("/login", data={"email":"peneliti@example.test", "password":"wrong"}).status_code == 401
     login = client.post("/login", data={"email":"peneliti@example.test", "password":"rahasia-kuat-123"})
     assert login.status_code == 302
-    assert login.location.endswith("/dashboard?upload=1")
+    assert login.location.endswith("/dashboard")
     landing = client.get(login.location)
     assert landing.status_code == 200
-    assert b'id="upload-dataset-dialog"' in landing.data
-    assert b'data-auto-open' in landing.data
-    normal_dashboard = client.get("/dashboard")
-    assert normal_dashboard.status_code == 200
-    assert b'data-auto-open' not in normal_dashboard.data
+    assert b'id="upload-dataset-dialog"' not in landing.data
+    assert client.get("/dashboard").status_code == 200
     assert client.post("/logout").status_code == 302
     assert client.get("/dashboard").status_code == 302
 

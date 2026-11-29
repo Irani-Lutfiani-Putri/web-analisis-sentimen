@@ -33,9 +33,9 @@ def client(monkeypatch, tmp_path):
 
 def test_upload_saves_actual_rows_to_mysql(client):
     web, token = client
-    response = web.post("/datasets/upload", data={"csrf_token":token, "comment_column":"isi", "file":(io.BytesIO(b"isi\nTambang berjalan\nTidak ada komentar\n"),"comments.csv")}, content_type="multipart/form-data")
-    assert response.status_code == 200
-    assert b"2 komentar tersimpan" in response.data
+    response = web.post("/upload", data={"csrf_token":token, "comment_column":"isi", "file":(io.BytesIO(b"isi\nTambang berjalan\nTidak ada komentar\n"),"comments.csv")}, content_type="multipart/form-data")
+    assert response.status_code == 302
+    assert response.location.endswith("/preprocessing?dataset_id=1")
     with web.application.app_context():
         dataset = db.session.execute(db.select(Dataset)).scalar_one()
         assert dataset.row_count == 2
@@ -44,8 +44,8 @@ def test_upload_saves_actual_rows_to_mysql(client):
 
 def test_account_can_import_manual_labels(client):
     web, token = client
-    response = web.post("/datasets/upload", data={"csrf_token":token, "comment_column":"isi", "label_column":"kategori", "file":(io.BytesIO(b"isi,kategori\nTambang berjalan,Positif\n"),"comments.csv")}, content_type="multipart/form-data")
-    assert response.status_code == 200
+    response = web.post("/upload", data={"csrf_token":token, "comment_column":"isi", "label_column":"kategori", "file":(io.BytesIO(b"isi,kategori\nTambang berjalan,Positif\n"),"comments.csv")}, content_type="multipart/form-data")
+    assert response.status_code == 302
     with web.application.app_context():
         comment = db.session.execute(db.select(Comment)).scalar_one()
         assert comment.manual_label == "Positif"
@@ -54,25 +54,25 @@ def test_account_can_import_manual_labels(client):
 
 def test_upload_rejects_missing_column(client):
     web, token = client
-    response = web.post("/datasets/upload", data={"csrf_token":token, "comment_column":"komentar", "file":(io.BytesIO(b"isi\nTambang berjalan\n"),"comments.csv")}, content_type="multipart/form-data")
+    response = web.post("/upload", data={"csrf_token":token, "comment_column":"komentar", "file":(io.BytesIO(b"isi\nTambang berjalan\n"),"comments.csv")}, content_type="multipart/form-data")
     assert response.status_code == 400
     assert b"Kolom komentar" in response.data
-    assert b'id="upload_comment_column-error"' in response.data
+    assert b'id="comment_column"' in response.data
     assert b'aria-invalid="true"' in response.data
 
 
 def test_upload_rejects_bad_encoding(client):
     web, token = client
-    response = web.post("/datasets/upload", data={"csrf_token":token, "comment_column":"isi", "file":(io.BytesIO(b"isi\n\xff"),"comments.csv")}, content_type="multipart/form-data")
+    response = web.post("/upload", data={"csrf_token":token, "comment_column":"isi", "file":(io.BytesIO(b"isi\n\xff"),"comments.csv")}, content_type="multipart/form-data")
     assert response.status_code == 400
     assert b"UTF-8" in response.data
-    assert b'id="upload_file-error"' in response.data
+    assert b'id="file"' in response.data
 
 
 def test_upload_rejects_wrong_extension(client):
     web, token = client
-    response = web.post("/datasets/upload", data={"csrf_token":token, "comment_column":"isi", "file":(io.BytesIO(b"isi\nTambang"),"comments.txt")}, content_type="multipart/form-data")
+    response = web.post("/upload", data={"csrf_token":token, "comment_column":"isi", "file":(io.BytesIO(b"isi\nTambang"),"comments.txt")}, content_type="multipart/form-data")
     assert response.status_code == 400
-    assert b'id="upload_file-error"' in response.data
+    assert b'id="file"' in response.data
     with web.application.app_context():
         assert db.session.execute(db.select(Dataset)).first() is None

@@ -78,15 +78,13 @@ def login():
             form_values={"email": email},
         ), 401
     login_user(user)
-    return redirect(url_for("auth.dashboard", upload=1))
+    return redirect(url_for("auth.dashboard"))
 
 
 @bp.get("/dashboard")
 @login_required
 def dashboard():
-    context = dashboard_context(current_user.id)
-    context['upload_modal_open'] = request.args.get('upload') == '1'
-    return render_template("dashboard/index.html", **context)
+    return render_template("dashboard/index.html", **dashboard_context(current_user.id))
 
 
 @bp.post("/logout")

@@ -129,6 +129,10 @@ class DatasetBusyError(ValueError):
     """Raised when preprocessing for the same dataset is already running."""
 
 
+class PreprocessingError(ValueError):
+    """User-facing reason why the dataset cannot be preprocessed yet."""
+
+
 def is_processing(dataset_id):
     with _active_lock:
         return dataset_id in _active_datasets
@@ -234,10 +238,19 @@ def process_dataset(dataset_id, progress=None, chunk_size=100):
     from app.models import Dataset, Comment
     dataset = db.session.get(Dataset, dataset_id)
     if not dataset:
-        raise ValueError("Dataset tidak ditemukan")
+        raise PreprocessingError("Dataset tidak ditemukan")
     comments = db.session.execute(db.select(Comment).filter_by(dataset_id=dataset_id)).scalars().all()
-    if not comments or any(c.lexicon_processed_at is None for c in comments if c.manual_label is None):
-        raise ValueError("Jalankan pelabelan Lexicon sebelum preprocessing")
+    if not comments:
+        raise PreprocessingError("Dataset belum memiliki komentar")
+    without_label = sum(
+        1 for c in comments
+        if c.lexicon_processed_at is None and c.manual_label is None
+    )
+    if without_label:
+        raise PreprocessingError(
+            f"{without_label} dari {len(comments)} komentar belum diberi label Lexicon. "
+            "Jalankan Pelabelan Otomatis dulu, atau tunggu prosesnya selesai."
+        )
 
     _claim_dataset(dataset_id)
     try:

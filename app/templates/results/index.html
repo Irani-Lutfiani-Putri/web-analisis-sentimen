@@ -60,7 +60,7 @@
     <div><dt>Data berlabel digunakan</dt><dd>{{ used_rows }}</dd></div>
     <div><dt>Rasio split</dt><dd>{{ run.split_ratio }}</dd></div>
     <div><dt>Data training</dt><dd>{{ run.train_size }}</dd></div>
-    <div><dt>Data testing</dt><dd>{{ run.test_size }}</dd></div>
+    <div><dt>Data testing (label {{ 'anotator' if (run.split_config or {}).get('test_source') == 'manual' else 'lexicon (internal)' }})</dt><dd>{{ run.test_size }}</dd></div>
     <div><dt>Positif</dt><dd>{{ overall_distribution['Positif'] }}</dd></div>
     <div><dt>Netral</dt><dd>{{ overall_distribution['Netral'] }}</dd></div>
     <div><dt>Negatif</dt><dd>{{ overall_distribution['Negatif'] }}</dd></div>

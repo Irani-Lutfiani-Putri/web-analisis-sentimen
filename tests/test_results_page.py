@@ -52,6 +52,19 @@ def records(monkeypatch, tmp_path):
                         sentiment_label=label, label_source='lexicon',
                     ))
                     row_number += 1
+            # Anotator holdout: 11 human-labelled rows as the evaluation set,
+            # enough to span two pages of ten predictions per page.
+            for index in range(11):
+                label = ('Negatif', 'Netral', 'Positif')[index % 3]
+                db.session.add(Comment(
+                    dataset_id=dataset.id, row_number=row_number,
+                    comment_text=f'anotator {label} {index}',
+                    cleaned_text=f'anotator {label.lower()} {index}',
+                    preprocessing_version=PREPROCESSING_VERSION,
+                    manual_label=label, sentiment_label=label,
+                    label_source='manual', review_status='resolved',
+                ))
+                row_number += 1
             db.session.commit()
 
             run = create_split(dataset.id, owner.id, '70:30')

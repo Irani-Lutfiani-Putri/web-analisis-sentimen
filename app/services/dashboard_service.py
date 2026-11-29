@@ -1,8 +1,6 @@
 """Queries shared by the Dashboard and its dataset upload modal."""
-from sqlalchemy import func
-
 from app.extensions import db
-from app.models import Comment, Dataset
+from app.models import Dataset, ModelRun
 
 
 def dashboard_context(user_id):
@@ -10,33 +8,44 @@ def dashboard_context(user_id):
     dataset = db.session.execute(
         datasets_query.order_by(Dataset.id.desc())
     ).scalars().first()
-    count = None
-    labels = {}
-    preview = []
+    run = None
     if dataset:
-        count = db.session.scalar(
-            db.select(func.count(Comment.id)).filter_by(dataset_id=dataset.id)
-        )
-        labels = dict(db.session.execute(
-            db.select(Comment.sentiment_label, func.count(Comment.id))
-            .filter(
-                Comment.dataset_id == dataset.id,
-                Comment.sentiment_label.is_not(None),
-            )
-            .group_by(Comment.sentiment_label)
-        ).all())
-        preview = db.session.execute(
-            db.select(Comment)
-            .filter(
-                Comment.dataset_id == dataset.id,
-                Comment.sentiment_label.in_(('Positif', 'Negatif', 'Netral')),
-            )
-            .order_by(Comment.row_number)
-            .limit(10)
-        ).scalars().all()
+        run = db.session.execute(
+            db.select(ModelRun)
+            .filter_by(dataset_id=dataset.id, user_id=user_id)
+            .order_by(ModelRun.id.desc())
+        ).scalars().first()
+        if run is None:
+            run = db.session.execute(
+                db.select(ModelRun)
+                .filter_by(user_id=user_id)
+                .order_by(ModelRun.id.desc())
+            ).scalars().first()
     return {
         "dataset": dataset,
-        "count": count,
-        "labels": labels,
-        "preview": preview,
+        "run": run,
+        "model": model_summary(run),
+    }
+
+
+def model_summary(run):
+    if run is None:
+        return None
+    return {
+        "status": run.status,
+        "ready": run.status in ("trained", "completed"),
+        "evaluated": run.accuracy is not None,
+        "split_ratio": run.split_ratio,
+        "kernel": (run.svm_config or {}).get("kernel", "linear"),
+        "c": (run.svm_config or {}).get("C", 1.0),
+        "train_size": run.train_size,
+        "test_size": run.test_size,
+        "classes": (run.split_config or {}).get("classes", []),
+        "missing_classes": (run.split_config or {}).get("missing_classes", []),
+        "vocabulary": run.tfidf_vocabulary_size,
+        "accuracy": run.accuracy,
+        "precision_macro": run.precision_macro,
+        "recall_macro": run.recall_macro,
+        "f1_macro": run.f1_macro,
+        "trained_at": run.trained_at or run.created_at,
     }

@@ -47,6 +47,17 @@ def records(monkeypatch, tmp_path):
                         sentiment_label=label, label_source='lexicon',
                     ))
                     row_number += 1
+            # Anotator holdout: one human-labelled row per class as test set.
+            for label in ('Negatif', 'Netral', 'Positif'):
+                db.session.add(Comment(
+                    dataset_id=dataset.id, row_number=row_number,
+                    comment_text=f'anotator {label}',
+                    cleaned_text=f'anotator {label.lower()}',
+                    preprocessing_version=PREPROCESSING_VERSION,
+                    manual_label=label, sentiment_label=label,
+                    label_source='manual', review_status='resolved',
+                ))
+                row_number += 1
             db.session.commit()
             yield app, owner.id, dataset.id
         finally:

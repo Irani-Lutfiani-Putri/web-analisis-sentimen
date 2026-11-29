@@ -62,6 +62,9 @@ class ModelRun(db.Model):
     id = db.Column(db.BigInteger, primary_key=True, autoincrement=True)
     user_id = db.Column(db.BigInteger, db.ForeignKey("users.id"), nullable=False, index=True)
     dataset_id = db.Column(db.BigInteger, db.ForeignKey("datasets.id"), nullable=False)
+    # Separate annotator dataset used for evaluation; NULL when the test rows are
+    # carved out of ``dataset_id`` itself.
+    test_dataset_id = db.Column(db.BigInteger, db.ForeignKey("datasets.id"), nullable=True, index=True)
     experiment_name = db.Column(db.String(150), nullable=False)
     split_ratio = db.Column(db.String(20), nullable=False)
     random_state = db.Column(db.Integer, nullable=False)

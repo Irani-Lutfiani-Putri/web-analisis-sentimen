@@ -36,17 +36,19 @@ def records(monkeypatch):
         db.session.remove(); db.drop_all()
 
 
-def test_lexicon_preserves_manual_and_reviews_negation(records):
+def test_lexicon_preserves_manual_and_fills_unlabeled(records):
     app, dataset_id, admin_id = records
     with app.app_context():
         result = annotate_dataset(dataset_id, {'baik':3, 'buruk':-3}, 'test-lexicon-v1')
         comments = db.session.execute(db.select(Comment).filter_by(dataset_id=dataset_id).order_by(Comment.row_number)).scalars().all()
-        assert result == {'processed': 2, 'review': 1}
+        # "baik" keeps its manual label; "buruk" (-3) -> Negatif, and "tidak buruk"
+        # flips polarity via negation window (+3) -> Positif.
+        assert result == {'processed': 2, 'review': 0}
         assert comments[0].manual_label == comments[0].sentiment_label == 'Negatif'
         assert comments[0].lexicon_label is None
-        assert comments[1].sentiment_label == 'Negatif'
         assert comments[1].lexicon_version == 'test-lexicon-v1'
-        assert comments[2].sentiment_label is None and comments[2].review_status == 'review'
+        assert comments[1].sentiment_label == 'Negatif' and comments[1].review_status == 'accepted'
+        assert comments[2].sentiment_label == 'Positif' and comments[2].review_status == 'accepted'
 
 
 def test_manual_correction_records_history(records):

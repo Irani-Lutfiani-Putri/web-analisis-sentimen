@@ -72,6 +72,6 @@ def test_private_pages_render_after_login_and_no_fake_numbers(app_client):
         assert b'href="/testing"' in response.data
         assert b'href="/datasets/upload"' not in response.data
         assert b'href="/lexicon"' not in response.data
-    assert b"Belum ada dataset aktif" in app_client.get("/dashboard").data
+    assert b"Belum ada model SVM" in app_client.get("/dashboard").data
     assert app_client.post("/logout", data={"csrf_token":csrf}).status_code == 302
     assert app_client.get("/dashboard").status_code == 302

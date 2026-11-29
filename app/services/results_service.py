@@ -157,7 +157,11 @@ def build_results_context(dataset_id, owner_id, page):
     test_distribution = _distribution(run.test_distribution)
     predictions, total_predictions, page, total_pages = _prediction_rows(run, page)
     test_count = int(run.test_count or 0)
-    used_rows = int(run.train_size or 0) + int(run.test_size or 0)
+    used_rows = (
+        int(run.train_size or 0)
+        + int((run.split_config or {}).get('internal_rows', 0))
+        + int(run.test_size or 0)
+    )
     split_config = run.split_config or {}
     context.update({
         'selected_dataset': selected_dataset,

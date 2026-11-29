@@ -52,14 +52,22 @@ def progress_callback(job_id):
     return report
 
 
-def run_in_background(app, job_id, work):
-    """Run work() with its own app context; failures are recorded, not raised."""
+def run_in_background(app, job_id, work, user_errors=()):
+    """Run work() with its own app context; failures are recorded, not raised.
+
+    ``user_errors`` lists exception types whose message is safe to show to the
+    user (for example a dataset that is not labeled yet). Other failures only
+    leave a traceback in the server log.
+    """
     def runner():
         with app.app_context():
             update_job(job_id, status="running", message="Mulai memproses")
             try:
                 result = work()
                 update_job(job_id, status="completed", message="Selesai", result=result)
+            except user_errors as exc:
+                app.logger.warning("Background job stopped: %s (%s)", job_id, exc)
+                update_job(job_id, status="failed", message=str(exc))
             except Exception:
                 app.logger.exception("Background job failed: %s", job_id)
                 update_job(job_id, status="failed", message="Gagal memproses, periksa log server")

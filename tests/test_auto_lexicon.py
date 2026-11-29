@@ -79,7 +79,7 @@ CSV_BODY = (
     "isi\n"
     "pelayanan mantap dan bermanfaat\n"
     "kondisi buruk dan kotor\n"
-    "tambang berjalan\n"
+    "penambangan di daerah papua\n"
 ).encode()
 
 
@@ -87,7 +87,7 @@ def upload(client, token, body, filename="comments.csv", label_column=None):
     data = {"csrf_token": token, "comment_column": "isi", "file": (io.BytesIO(body), filename)}
     if label_column:
         data["label_column"] = label_column
-    return client.post("/datasets/upload", data=data, content_type="multipart/form-data")
+    return client.post("/upload", data=data, content_type="multipart/form-data")
 
 
 def test_upload_starts_lexicon_job_automatically(monkeypatch, tmp_path, lexicon):
@@ -112,11 +112,12 @@ def test_upload_starts_lexicon_job_automatically(monkeypatch, tmp_path, lexicon)
             # The worker visited every row: version recorded on all of them.
             assert all(comment.lexicon_version for comment in comments)
             labels = [comment.sentiment_label for comment in comments]
+            # Scored words ("mantap", "baik") versus none decides the label.
             assert labels[0] == "Positif"
             assert labels[1] == "Negatif"
-            # An ambiguous row stays unlabeled and is queued for review.
-            assert labels[2] is None
-            assert comments[2].review_status == "review"
+            # No InSet hit at all with real content is pseudo-labelled Netral.
+            assert labels[2] == "Netral"
+            assert comments[2].review_status == "accepted"
     finally:
         teardown(app)
 
@@ -129,12 +130,18 @@ def test_upload_works_when_lexicon_missing(monkeypatch, tmp_path):
     try:
         client, token = login(app, "nolex@example.test", "rahasia-kuat-123")
         response = upload(client, token, CSV_BODY)
-        assert response.status_code == 200, response.data[:300]
-        assert b"tanpa label otomatis" in response.data
+        assert response.status_code == 302, response.data[:300]
         with app.app_context():
             dataset = db.session.execute(db.select(Dataset)).scalar_one()
+            dataset_id = dataset.id
             assert dataset.row_count == 3
             assert db.session.scalar(db.select(db.func.count(Comment.id))) == 3
+            # Without a lexicon no row is labeled, so preprocessing stays blocked.
+            assert db.session.scalar(db.select(db.func.count(Comment.id)).filter(
+                Comment.lexicon_processed_at.is_not(None))) == 0
+        blocked = client.post("/preprocessing/run", data={"csrf_token": token,
+                                                          "dataset_id": dataset_id})
+        assert blocked.status_code == 409
     finally:
         teardown(app)
 

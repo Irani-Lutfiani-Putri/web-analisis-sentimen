@@ -10,14 +10,35 @@ from flask_login import current_user, login_required
 from app.extensions import db, limiter
 from app.models import Comment, Dataset
 from app.services.comment_query import (
-    PAGE_SIZE, PREPROCESS_FILTER_KEYS, filter_options, label_counts, normalize_filter,
+    ALL_ROWS, PAGE_SIZE, PREPROCESS_FILTER_KEYS, filter_options, label_counts, normalize_filter,
     owned_dataset, paginate, pending_review_count,
 )
-from app.services.lexicon_service import INSET_VERSION, LexiconError, annotate_dataset, load_inset
-from app.services.preprocessing_service import is_processing, process_dataset, transform_stages
+from app.services.lexicon_service import (
+    INSET_VERSION, LexiconError, annotate_dataset, load_inset,
+)
+from app.services.preprocessing_service import (
+    DatasetBusyError, PreprocessingError, is_processing, process_dataset, transform_stages,
+)
 from app.services import job_service
 
 bp = Blueprint('preprocessing', __name__)
+
+
+def _run_waiting_lexicon(dataset):
+    """True when the dataset still has rows waiting for the Lexicon job.
+
+    Rows that already carry a human label do not need the lexicon, so they must
+    not block preprocessing — otherwise an annotator dataset (uploaded with a
+    label column) could never be preprocessed. This mirrors the gate inside
+    ``process_dataset``.
+    """
+    return db.session.scalar(
+        db.select(db.func.count(Comment.id)).filter(
+            Comment.dataset_id == dataset.id,
+            Comment.lexicon_processed_at.is_(None),
+            Comment.manual_label.is_(None),
+        )
+    ) > 0
 
 
 def _labeling_context(dataset, **extra):
@@ -45,15 +66,23 @@ def _active_dataset():
     return next((d for d in datasets if d.id == requested_id), None) or (datasets[0] if datasets else None)
 
 
-def _index_context(dataset, q, label, page_arg, **extra):
-    """Everything the preprocessing template needs; shared by index and error paths."""
+def _index_context(dataset, q, label, page_arg, per_page=None, **extra):
+    """Everything the preprocessing template needs; shared by index and error paths.
+
+    ``per_page=ALL_ROWS`` returns every visible row in a single page.
+    """
+    effective = PAGE_SIZE if per_page is None else per_page
     comments, total_filtered, page, total_pages = [], 0, 1, 1
     comparisons = []
     datasets = db.session.execute(db.select(Dataset).filter_by(user_id=current_user.id)
                                   .order_by(Dataset.id.desc()).limit(20)).scalars().all()
+    all_rows = 0
     if dataset:
+        all_rows = db.session.scalar(
+            db.select(db.func.count(Comment.id)).filter(Comment.dataset_id == dataset.id)
+        )
         comments, total_filtered, page, total_pages = paginate(
-            dataset.id, q, label, page_arg, include_review=False
+            dataset.id, q, label, page_arg, include_review=False, per_page=effective
         )
         for c in comments:
             if c.cleaned_text is None:
@@ -81,7 +110,8 @@ def _index_context(dataset, q, label, page_arg, **extra):
         'total_comments': summary['total_comments'], 'label_counts': summary['label_counts'],
         'datasets': datasets, 'q': q, 'label': label, 'page': page,
         'total_pages': total_pages, 'total_filtered': total_filtered,
-        'page_size': PAGE_SIZE, 'filter_options': filter_options(PREPROCESS_FILTER_KEYS),
+        'page_size': PAGE_SIZE, 'all_rows': all_rows,
+        'filter_options': filter_options(PREPROCESS_FILTER_KEYS),
         'pending_review': summary['pending_review'], 'labels_url': summary['labels_url'],
     }
     context.update(extra)
@@ -94,7 +124,17 @@ def index():
     dataset = _active_dataset()
     q = (request.args.get('q') or '').strip()[:100]
     label = normalize_filter(request.args.get('label') or 'semua', PREPROCESS_FILTER_KEYS)
-    context = _index_context(dataset, q, label, request.args.get('page', type=int))
+    raw_per_page = request.args.get('per_page', type=int)
+    per_page = 10 if raw_per_page is None else raw_per_page
+    # 0 means "show every row"; any other value is clamped to a sane page size.
+    if per_page <= 0:
+        per_page = ALL_ROWS
+    else:
+        per_page = min(per_page, 200)
+    context = _index_context(dataset, q, label, request.args.get('page', type=int),
+                             per_page=per_page)
+    context['per_page'] = per_page
+    context['showing_all'] = per_page == ALL_ROWS
     context['job_id'] = request.args.get('job')
     return render_template('preprocessing/index.html', **context)
 
@@ -144,13 +184,19 @@ def run_preprocessing():
         context = _index_context(dataset, '', 'semua', None)
         context['error'] = 'Preprocessing dataset ini sedang berjalan. Tunggu sampai selesai.'
         return render_template('preprocessing/index.html', **context), 409
+    if _run_waiting_lexicon(dataset):
+        context = _index_context(dataset, '', 'semua', None)
+        context['error'] = ('Pelabelan Lexicon untuk dataset ini belum selesai atau belum dijalankan. '
+                            'Tunggu sampai prosesnya selesai, lalu jalankan preprocessing.')
+        return render_template('preprocessing/index.html', **context), 409
     job_id = job_service.create_job('preprocessing', dataset.id)
     dataset_id = dataset.id
 
     def work():
         return {'comments': process_dataset(dataset_id, progress=job_service.progress_callback(job_id))}
 
-    job_service.run_in_background(current_app._get_current_object(), job_id, work)
+    job_service.run_in_background(current_app._get_current_object(), job_id, work,
+                                  user_errors=(PreprocessingError, DatasetBusyError))
     return redirect(url_for('preprocessing.index', dataset_id=dataset_id, job=job_id))
 
 
