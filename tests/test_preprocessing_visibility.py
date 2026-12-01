@@ -161,16 +161,32 @@ def test_preprocessing_rejects_unlabeled_dataset(dataset):
 
 
 def test_preprocessing_reports_label_problem_as_job_message(dataset):
-    from app.services.job_service import create_job, get_job
+    from app.services.job_service import create_job, delete_job, get_job
     from app.services.preprocessing_service import PreprocessingError, process_dataset
 
     with dataset.app.app_context():
         db.session.execute(db.update(Comment).values(lexicon_processed_at=None))
         db.session.commit()
         job_id = create_job("preprocessing", dataset.id)
-        with pytest.raises(PreprocessingError, match="belum diberi label Lexicon"):
-            process_dataset(dataset.id)
-        assert get_job(job_id)["status"] == "queued"
+        try:
+            with pytest.raises(PreprocessingError, match="belum diberi label Lexicon"):
+                process_dataset(dataset.id)
+            assert get_job(job_id)["status"] == "queued"
+        finally:
+            delete_job(job_id)
+
+
+def test_job_registry_uses_shared_file_for_other_workers(dataset):
+    from app.services import job_service
+
+    with dataset.app.app_context():
+        job_id = job_service.create_job("preprocessing", dataset.id)
+        try:
+            path = job_service._path(job_id)
+            assert path.is_file()
+            assert job_service.get_job(job_id)["dataset_id"] == dataset.id
+        finally:
+            job_service.delete_job(job_id)
 
 
 def test_manual_label_rows_do_not_block_preprocessing(dataset):
