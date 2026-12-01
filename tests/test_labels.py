@@ -48,6 +48,7 @@ def page(monkeypatch):
                 dataset_id=dataset.id,
                 row_number=index,
                 comment_text=text,
+                manual_label=label if source == "manual" else None,
                 sentiment_label=label,
                 label_source=source,
                 review_status=review,

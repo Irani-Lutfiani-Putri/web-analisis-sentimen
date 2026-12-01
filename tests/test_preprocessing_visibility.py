@@ -130,11 +130,7 @@ def test_preprocessing_hides_label_metadata(dataset):
 
 def test_labeling_page_summarises_annotator_labels(dataset):
     client = login(dataset.app, "visibility@test.local")
-    html = client.get(f"/preprocessing/labeling?dataset_id={dataset.id}").data.decode()
-    assert "Pelabelan Anotator" in html
-    assert "Buka Review dan Label (2)" in html
-    assert "2 komentar belum memiliki label anotator" in html
-    assert "Kembali ke Preprocessing" in html
+    assert client.get(f"/preprocessing/labeling?dataset_id={dataset.id}").status_code == 404
 
 
 def test_preprocessing_never_shows_labels_link(dataset):
@@ -153,7 +149,7 @@ def test_preprocessing_does_not_wait_for_labels(dataset):
 
 def test_labels_page_separates_labelled_from_unlabelled(dataset):
     client = login(dataset.app, "visibility@test.local")
-    html = client.get(f"/labels?dataset_id={dataset.id}").data.decode()
+    html = client.get(f"/labels?dataset_id={dataset.id}&label=semua").data.decode()
     assert "tambang bagus" in html
     pending = client.get(f"/labels?dataset_id={dataset.id}&label=review").data.decode()
     assert "tidak buruk" in pending and "tambang bagus" not in pending
@@ -204,9 +200,9 @@ def test_preprocessing_show_all_lists_every_row(dataset):
         db.session.execute(db.update(Comment).values(
             cleaned_text='tambang bagus', preprocessing_version=PREPROCESSING_VERSION))
         db.session.commit()
-        _, total, _, _ = paginate(dataset.id, '', 'semua', 1, per_page=ALL_ROWS)
+        _, total, _, _ = paginate(dataset.id, '', 'semua', 1, include_review=True, per_page=ALL_ROWS)
     client = login(dataset.app, "visibility@test.local")
     html = client.get(f"/preprocessing?dataset_id={dataset.id}&per_page=0").data.decode()
     assert f"Semua {total} baris ditampilkan" in html
-    assert "Tampilkan 10 per halaman" in html
+    assert "Tampilkan 5 per halaman" in html
     assert html.count('<tr>') >= total

@@ -70,7 +70,7 @@ def trained(monkeypatch, tmp_path):
                 for word in words:
                     for repeat in ('satu', 'dua'):
                         db.session.add(_comment(dataset.id, number, label,
-                                                f'{word} tambang {repeat}'))
+                                                f'{word} tambang {repeat}', manual=True))
                         number += 1
             # Two annotator rows inside the same dataset, to prove they never leak
             # into the lexicon-vs-lexicon pool.
@@ -87,7 +87,7 @@ def trained(monkeypatch, tmp_path):
 
 def test_linear_svc_stores_one_vector_per_class(trained):
     app, owner_id, dataset_id = trained
-    run = create_split(dataset_id, owner_id, '80:20', test_source='lexicon')
+    run = create_split(dataset_id, owner_id, '80:20', test_source='manual')
     run_tfidf(run, app.config['MODEL_FOLDER'])
     run_training(run, app.config['MODEL_FOLDER'])
 
@@ -103,7 +103,7 @@ def test_linear_svc_stores_one_vector_per_class(trained):
 def test_weight_table_lists_every_class(trained):
     """The regression: SVC one-vs-one truncated the list and dropped Positif."""
     app, owner_id, dataset_id = trained
-    run = create_split(dataset_id, owner_id, '80:20', test_source='lexicon')
+    run = create_split(dataset_id, owner_id, '80:20', test_source='manual')
     run_tfidf(run, app.config['MODEL_FOLDER'])
     run_training(run, app.config['MODEL_FOLDER'])
 
@@ -116,7 +116,7 @@ def test_weight_table_lists_every_class(trained):
 def test_positive_words_load_on_positive_class(trained):
     """Coefficient signs must match sentiment, not invert it."""
     app, owner_id, dataset_id = trained
-    run = create_split(dataset_id, owner_id, '80:20', test_source='lexicon')
+    run = create_split(dataset_id, owner_id, '80:20', test_source='manual')
     run_tfidf(run, app.config['MODEL_FOLDER'])
     run_training(run, app.config['MODEL_FOLDER'])
 
@@ -127,10 +127,10 @@ def test_positive_words_load_on_positive_class(trained):
     assert negative_drivers & {'merusak', 'miskin', 'korupsi', 'rusak', 'sedih'}
 
 
-def test_lexicon_scenario_excludes_annotator_rows(trained):
-    """A lexicon-vs-lexicon run must not mix in human-labelled rows."""
+def test_manual_scenario_uses_annotator_rows(trained):
+    """All training and evaluation rows come from human annotator labels."""
     _, owner_id, dataset_id = trained
-    run = create_split(dataset_id, owner_id, '80:20', test_source='lexicon')
+    run = create_split(dataset_id, owner_id, '80:20', test_source='manual')
 
     train_rows = db.session.execute(
         db.select(Comment).filter(Comment.id.in_(run.split_indices['train']))
@@ -139,6 +139,6 @@ def test_lexicon_scenario_excludes_annotator_rows(trained):
         db.select(Comment).filter(Comment.id.in_(run.split_indices['internal']))
     ).scalars().all()
     assert train_rows
-    assert all(row.manual_label is None for row in train_rows)
-    assert all(row.manual_label is None for row in test_rows)
-    assert all(row.label_source == 'lexicon' for row in train_rows + test_rows)
+    assert all(row.manual_label in CLASSES for row in train_rows)
+    assert all(row.manual_label in CLASSES for row in test_rows)
+    assert all(row.label_source == 'manual' for row in train_rows + test_rows)

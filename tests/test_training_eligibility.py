@@ -81,14 +81,14 @@ def test_eligibility_ignores_review_and_unlabeled_rows(records):
     app, owner_id, dataset_id, review_id, unlabeled_id = records
     with app.app_context():
         info = dataset_eligibility(dataset_id)
-        assert info['counts'] == {label: 4 for label in CLASSES}
+        assert info['counts'] == {label: 5 for label in CLASSES}
         assert info['raw'] == 15
-        assert info['unique'] == 12
+        assert info['unique'] == 15
         assert info['holdout_counts'] == {label: 1 for label in CLASSES}
         assert info['ready'] is True
         run = create_split(dataset_id, owner_id, '70:30')
         split_ids = set(run.split_indices['train'] + run.split_indices['holdout'])
         assert run.train_size + run.split_config['internal_rows'] + run.test_size == 15
-        assert run.test_size == 3
+        assert run.test_size == 5
         assert review_id not in split_ids
         assert unlabeled_id not in split_ids

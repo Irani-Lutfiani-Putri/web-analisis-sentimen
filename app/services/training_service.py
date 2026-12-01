@@ -676,14 +676,13 @@ def create_split(dataset_id, owner_id, ratio, test_source=DEFAULT_TEST_SOURCE,
         raise TrainingError('Sumber label tidak valid; label hanya berasal dari anotator')
     _dataset(dataset_id, owner_id)
 
-    if test_dataset_id and train_source == 'manual':
-        # Scenario B: annotator dataset trains, the target dataset is predicted.
+    if test_dataset_id:
+        target = db.session.get(Dataset, test_dataset_id)
+        if target and target.user_id == owner_id and target.dataset_type == 'test':
+            return _create_separate_split(dataset_id, owner_id, ratio, fraction,
+                                          test_dataset_id)
         return _create_prediction_split(dataset_id, owner_id, ratio, fraction,
                                         test_dataset_id)
-
-    if test_dataset_id:
-        return _create_separate_split(dataset_id, owner_id, ratio, fraction,
-                                      test_dataset_id)
 
     # Scenario C: train and test both come from annotated rows inside this dataset.
     return _create_manual_split(dataset_id, owner_id, ratio, fraction)

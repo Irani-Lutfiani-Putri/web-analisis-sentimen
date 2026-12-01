@@ -78,7 +78,7 @@ def login(app):
 def test_training_error_renders_dataset_field(records):
     app, owner_id, dataset_id = records
     client = login(app)
-    response = client.post('/classification/train', data={'dataset_id': ''})
+    response = client.post('/training/train', data={'dataset_id': ''})
     assert response.status_code == 400
     assert b'id="dataset_id-error"' in response.data
     assert b'Klasifikasi SVM' in response.data
@@ -89,14 +89,14 @@ def test_staged_training_and_inference_routes_with_mysql(records):
     client = login(app)
     assert client.post('/testing/single', data={'comment': 'tambang positif'}).status_code == 400
 
-    assert client.post('/classification/split', data={
+    assert client.post('/training/split', data={
         'dataset_id': dataset_id, 'split_ratio': '70:30',
     }).status_code == 302
-    assert client.post('/classification/tfidf', data={'dataset_id': dataset_id}).status_code == 302
-    assert client.post('/classification/train', data={'dataset_id': dataset_id}).status_code == 302
-    assert client.post('/classification/evaluate', data={'dataset_id': dataset_id}).status_code == 302
+    assert client.post('/training/tfidf', data={'dataset_id': dataset_id}).status_code == 302
+    assert client.post('/training/train', data={'dataset_id': dataset_id}).status_code == 302
+    assert client.post('/training/evaluate', data={'dataset_id': dataset_id}).status_code == 302
 
-    page = client.get(f'/classification?dataset_id={dataset_id}')
+    page = client.get(f'/training?dataset_id={dataset_id}')
     assert page.status_code == 200
     assert b'Confusion matrix' in page.data
     assert b'Classification Report' in page.data

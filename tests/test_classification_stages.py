@@ -131,11 +131,9 @@ def test_split_ratios_are_stratified_deterministic_and_exclude_review(records):
     app, owner_id, dataset_id = records
     with app.app_context():
         info = dataset_eligibility(dataset_id)
-        assert info['counts'] == {'Negatif': 10, 'Netral': 10, 'Positif': 10}
-        # raw counts every candidate row: 30 lexicon + 2 duplicates + 3 anotator.
+        assert info['counts'] == {'Negatif': 11, 'Netral': 11, 'Positif': 11}
         assert info['raw'] == 35
-        # unique/duplicate/conflict checks only apply to the lexicon train pool.
-        assert info['unique'] == 30
+        assert info['unique'] == 33
         assert info['duplicates'] == 2
         assert info['holdout_counts'] == {label: 1 for label in CLASSES}
         assert info['ready'] is True
@@ -248,21 +246,21 @@ def test_stage_routes_require_dependencies(records):
     app, owner_id, dataset_id = records
     client = login(app)
 
-    response = client.post('/classification/tfidf', data={'dataset_id': dataset_id})
+    response = client.post('/training/tfidf', data={'dataset_id': dataset_id})
     assert response.status_code == 400
     assert 'Split Data belum dijalankan' in response.data.decode()
 
-    assert client.post('/classification/split', data={
+    assert client.post('/training/split', data={
         'dataset_id': dataset_id, 'split_ratio': '70:30',
     }).status_code == 302
 
-    response = client.post('/classification/train', data={'dataset_id': dataset_id})
+    response = client.post('/training/train', data={'dataset_id': dataset_id})
     assert response.status_code == 400
     assert 'TF-IDF belum dijalankan' in response.data.decode()
 
-    assert client.post('/classification/tfidf', data={'dataset_id': dataset_id}).status_code == 302
+    assert client.post('/training/tfidf', data={'dataset_id': dataset_id}).status_code == 302
 
-    response = client.post('/classification/evaluate', data={'dataset_id': dataset_id})
+    response = client.post('/training/evaluate', data={'dataset_id': dataset_id})
     assert response.status_code == 400
     assert 'Training SVM belum dijalankan' in response.data.decode()
 
@@ -347,6 +345,7 @@ def test_split_supports_two_classes_and_warns_missing_neutral(records):
         ).scalars().all()
         for comment in neutral:
             comment.sentiment_label = None
+            comment.manual_label = None
         db.session.commit()
         info = dataset_eligibility(dataset_id)
         assert info['ready'] is True

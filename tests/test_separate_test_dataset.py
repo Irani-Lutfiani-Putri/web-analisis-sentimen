@@ -61,7 +61,7 @@ def split_corpus(monkeypatch, tmp_path):
             for label in CLASSES:
                 for suffix in ('satu', 'dua', 'tiga', 'empat'):
                     db.session.add(_comment(train.id, number, label,
-                                            f'latih {label.lower()} {suffix}', manual=False))
+                                            f'latih {label.lower()} {suffix}', manual=True))
                     number += 1
 
             # Annotator dataset: different wording so it is genuinely out-of-sample.
@@ -182,20 +182,32 @@ def test_separate_dataset_requires_manual_labels(split_corpus):
 
 
 def test_manual_train_source_with_separate_dataset_predicts_target(split_corpus):
-    """Manual training + a separate dataset is scenario B: predict, no accuracy."""
+    """Manual training + an unlabeled target dataset is scenario B: predict, no accuracy."""
     _, owner_id, train_id, test_id = split_corpus
-    # The fixture's train dataset is lexicon-only, so scenario B needs annotator rows.
+    unlabeled = Dataset(
+        user_id=owner_id, original_filename='target.csv',
+        stored_filename='sep-target.csv', file_path='private',
+        row_count=3, comment_column='isi', dataset_type='train', status='processed',
+    )
+    db.session.add(unlabeled)
+    db.session.flush()
+    for index, label in enumerate(CLASSES, start=2):
+        db.session.add(_comment(unlabeled.id, index, label,
+                                f'target {label.lower()} tanpa label', manual=False))
+    db.session.commit()
+
+    # An unannotated dataset cannot be used as the training dataset in scenario B.
     with pytest.raises(TrainingError) as excinfo:
-        create_split(train_id, owner_id, '80:20', test_source='manual',
-                     train_source='manual', test_dataset_id=test_id)
+        create_split(unlabeled.id, owner_id, '80:20', test_source='manual',
+                     train_source='manual', test_dataset_id=train_id)
     assert 'berlabel anotator' in str(excinfo.value)
 
     # Annotator data as the training dataset is accepted and yields predictions.
     run = create_split(test_id, owner_id, '80:20', test_source='manual',
-                       train_source='manual', test_dataset_id=train_id)
+                       train_source='manual', test_dataset_id=unlabeled.id)
     assert run.split_config['evaluation_kind'] == 'prediction_only'
     assert run.split_config['test_source'] == 'unlabeled'
-    assert run.test_dataset_id == train_id
+    assert run.test_dataset_id == unlabeled.id
     assert run.split_indices['target']
     assert run.split_indices['holdout'] == []
 

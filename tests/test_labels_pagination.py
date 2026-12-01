@@ -23,9 +23,9 @@ def paged(monkeypatch):
         for n in range(30):
             text = 'tambang merusak sungai' if n % 3 == 0 else ('tambang memberi manfaat' if n % 3 == 1 else 'tambang biasa saja')
             db.session.add(Comment(dataset_id=dataset.id, row_number=n + 2, comment_text=f'{text} nomor {n}',
+                                   manual_label=None if n % 5 == 0 else ('Negatif' if n % 3 == 0 else ('Positif' if n % 3 == 1 else 'Netral')),
                                    sentiment_label='Negatif' if n % 3 == 0 else ('Positif' if n % 3 == 1 else 'Netral'),
-                                   review_status='review' if n % 5 == 0 else 'accepted',
-                                   lexicon_score=n))
+                                   review_status='review' if n % 5 == 0 else 'accepted'))
         db.session.commit()
         yield app, dataset.id
         db.session.remove(); db.drop_all()

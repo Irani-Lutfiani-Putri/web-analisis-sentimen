@@ -22,7 +22,7 @@ def test_process_dataset_preserves_original_and_stores_cleaned(monkeypatch):
             db.session.add(user); db.session.flush()
             dataset = Dataset(user_id=user.id, original_filename='uji.csv', stored_filename='process.csv', file_path='private', row_count=1, comment_column='isi', status='validated')
             db.session.add(dataset); db.session.flush()
-            comment = Comment(dataset_id=dataset.id, row_number=2, comment_text='Tidak merusak tambang', sentiment_label='Positif', lexicon_label='Positif', label_source='lexicon', lexicon_version='test-v1', lexicon_processed_at=datetime.now(timezone.utc), review_status='accepted')
+            comment = Comment(dataset_id=dataset.id, row_number=2, comment_text='Tidak merusak tambang', manual_label='Positif', sentiment_label='Positif', label_source='manual', review_status='accepted')
             db.session.add(comment); db.session.commit()
             assert process_dataset(dataset.id) == 1
             db.session.refresh(comment)
@@ -68,8 +68,8 @@ def test_process_dataset_resumes_only_uncleaned_rows(monkeypatch):
             dataset = Dataset(user_id=user.id, original_filename='resume.csv', stored_filename='resume.csv', file_path='private', row_count=2, comment_column='isi', status='validated')
             db.session.add(dataset); db.session.flush()
             now = datetime.now(timezone.utc)
-            done = Comment(dataset_id=dataset.id, row_number=2, comment_text='sudah diproses', cleaned_text='sudah diproses', preprocessing_version=PREPROCESSING_VERSION, sentiment_label='Positif', lexicon_label='Positif', label_source='lexicon', lexicon_version='test-v1', lexicon_processed_at=now, review_status='accepted')
-            pending = Comment(dataset_id=dataset.id, row_number=3, comment_text='Belum diproses tambang', sentiment_label='Netral', lexicon_label='Netral', label_source='lexicon', lexicon_version='test-v1', lexicon_processed_at=now, review_status='accepted')
+            done = Comment(dataset_id=dataset.id, row_number=2, comment_text='sudah diproses', cleaned_text='sudah diproses', preprocessing_version=PREPROCESSING_VERSION, manual_label='Positif', sentiment_label='Positif', label_source='manual', review_status='accepted')
+            pending = Comment(dataset_id=dataset.id, row_number=3, comment_text='Belum diproses tambang', manual_label='Netral', sentiment_label='Netral', label_source='manual', review_status='accepted')
             db.session.add_all([done, pending]); db.session.commit()
             assert process_dataset(dataset.id) == 1
             db.session.refresh(done); db.session.refresh(pending)
