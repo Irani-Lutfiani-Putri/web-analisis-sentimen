@@ -225,7 +225,7 @@ FLASK_APP=run.py .venv/bin/python -m flask db upgrade
 
 ```bash
 set -a && . ./.env && set +a          # wajib: TEST_DATABASE_URL
-.venv/bin/python -m pytest -q          # 180 passed, 1 skipped
+.venv/bin/python -m pytest -q tests
 ```
 
 Tanpa `.env`, `TEST_DATABASE_URL` tidak ada dan sebagian besar tes **dilewati** — jumlah
@@ -233,6 +233,14 @@ Tanpa `.env`, `TEST_DATABASE_URL` tidak ada dan sebagian besar tes **dilewati** 
 
 Tes integrasi memakai `TEST_DATABASE_URL` yang **hanya** menunjuk database tes; fixture
 membuat dan menghapus tabel. Jangan arahkan ke database penelitian.
+
+## CI/CD
+
+Setiap push menjalankan test. Push ke `main` yang lulus test dideploy otomatis
+oleh `.github/workflows/deploy.yml`; deploy memakai rilis atomik, health check,
+rollback, dan membersihkan registry job lama. Audit pipeline, praktik yang
+dipakai, troubleshooting, dan referensi resmi ada di
+[`docs/CI-CD.md`](docs/CI-CD.md).
 
 | Berkas | Cakupan |
 |---|---|

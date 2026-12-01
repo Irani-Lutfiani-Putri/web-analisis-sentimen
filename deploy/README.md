@@ -2,6 +2,8 @@
 
 Workflow: `.github/workflows/deploy.yml`
 
+Panduan lengkap, audit commit, dan referensi: [`../docs/CI-CD.md`](../docs/CI-CD.md).
+
 ## CI
 
 Setiap push dan pull request menjalankan:
