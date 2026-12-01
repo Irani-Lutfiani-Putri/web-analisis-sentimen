@@ -22,7 +22,9 @@ GitHub Actions -> SSH deploy-analisis@43.173.40.198
   -> install dependency
   -> flask db upgrade
   -> switch symlink current
-  -> restart analisis-sentimen.service
+  -> stop analisis-sentimen.service
+  -> clear shared/storage/jobs
+  -> start analisis-sentimen.service
   -> health check /health/db
   -> rollback jika health check gagal
 ```
