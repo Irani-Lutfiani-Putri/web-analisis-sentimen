@@ -2,6 +2,8 @@
 .venv/
 .venv-old/
 .DS_Store
+sentimen-old/
+sentimen-new/
 __pycache__/
 .pytest_cache/
 *.py[cod]

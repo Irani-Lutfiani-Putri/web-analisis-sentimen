@@ -1,1 +1,0 @@
-{% extends "ui/base.html" %}{% block body %}<span class="eyebrow">RIWAYAT ANALISIS</span><h1>Hasil klasifikasi</h1><section>{% for row in runs %}<p><a href="{% url 'run' row.id %}">{{ row.dataset_name }}</a> · {{ row.kind_label }}</p>{% empty %}<p>Belum ada hasil.</p>{% endfor %}</section>{% endblock %}
