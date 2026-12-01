@@ -68,7 +68,15 @@ sudo -u "${PROJECT_USER}" env \
 
 echo "Switching current"
 ln -sfn "${RELEASE}" "${ROOT}/current"
-systemctl restart "${SERVICE}"
+
+# A deploy restarts Gunicorn, so any background job thread is terminated.
+# Clear its progress files to avoid showing stale queued/running jobs after
+# the restart. Stop the service first so no worker can recreate a file.
+echo "Restarting service and clearing job registry"
+systemctl stop "${SERVICE}"
+install -d -m 755 -o "${PROJECT_USER}" -g "${PROJECT_GROUP}" "${ROOT}/shared/storage/jobs"
+find "${ROOT}/shared/storage/jobs" -maxdepth 1 -type f \( -name '*.json' -o -name '*.tmp' \) -delete
+systemctl start "${SERVICE}"
 
 HEALTHY=0
 for _ in {1..20}; do
