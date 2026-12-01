@@ -329,6 +329,8 @@ Prioritas: **P0** memblokir tujuan penelitian · **P1** melanggar STRICT/PRD ata
 | **T-18** | Semua template dan `style.css` ditulis dalam satu baris (minified manual). | Sulit ditinjau/di-diff; rawan konflik saat beberapa orang mengedit. | ukuran file di §2 | **P2** |
 | **T-19** | Tidak ada artefak deploy: tidak ada `gunicorn`/`waitress`, `Dockerfile`, atau dokumentasi produksi. | `app.run()` hanya untuk pengembangan. | `run.py`; `requirements.txt` | **P2** |
 
+> Status 1 Des 2026: T-14 diperbaiki. Registry job sekarang berupa file JSON di `storage/jobs` sehingga status dapat dibaca lintas worker Gunicorn. Thread background tetap berhenti bila worker restart.
+
 ---
 
 ## 7. Tinjauan Keamanan (hasil uji langsung)
