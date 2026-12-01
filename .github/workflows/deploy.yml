@@ -54,18 +54,6 @@ jobs:
       - name: Compile check
         run: python -m compileall -q app
 
-      - name: Download pinned InSet lexicon
-        run: |
-          mkdir -p storage/lexicon
-          curl -fsSL \
-            "https://raw.githubusercontent.com/fajri91/InSet/9cb9d2971c575d64f4f0ed13c35048095f072a5b/positive.tsv" \
-            -o storage/lexicon/positive.tsv
-          curl -fsSL \
-            "https://raw.githubusercontent.com/fajri91/InSet/9cb9d2971c575d64f4f0ed13c35048095f072a5b/negative.tsv" \
-            -o storage/lexicon/negative.tsv
-          echo "4d0dc2a6b2fe88a438fe5a61663f45c5cf60ebaeb019d4ca4d31c3315121c2ae  storage/lexicon/positive.tsv" | sha256sum -c -
-          echo "b8d4b231077967d07ae07014b9dcea255301c2b17a2452c215e3d810a4ba3be4  storage/lexicon/negative.tsv" | sha256sum -c -
-
       - name: Create secondary database
         run: |
           python - <<'PY'
@@ -98,6 +86,10 @@ jobs:
           MINESENTIMENT_SSH_KEY: ${{ secrets.MINESENTIMENT_SSH_KEY }}
           MINESENTIMENT_SSH_KNOWN_HOSTS: ${{ secrets.MINESENTIMENT_SSH_KNOWN_HOSTS }}
         run: |
+          if [ -z "$MINESENTIMENT_SSH_KEY" ] || [ -z "$MINESENTIMENT_SSH_KNOWN_HOSTS" ]; then
+            echo "SSH secrets (MINESENTIMENT_SSH_KEY / MINESENTIMENT_SSH_KNOWN_HOSTS) belum diatur." >&2
+            exit 1
+          fi
           install -m 700 -d ~/.ssh
           printf '%s\n' "$MINESENTIMENT_SSH_KEY" > ~/.ssh/minesentiment
           printf '%s\n' "$MINESENTIMENT_SSH_KNOWN_HOSTS" > ~/.ssh/known_hosts
@@ -121,12 +113,13 @@ jobs:
         env:
           MINESENTIMENT_HEALTH_URL: ${{ secrets.MINESENTIMENT_HEALTH_URL }}
         run: |
+          HEALTH_URL="${MINESENTIMENT_HEALTH_URL:-https://minesentiment.web.id/}"
           for i in $(seq 1 10); do
-            if curl -fsS --max-time 10 "$MINESENTIMENT_HEALTH_URL" >/dev/null; then
-              echo "OK: $MINESENTIMENT_HEALTH_URL"
+            if curl -fsS --max-time 10 "$HEALTH_URL" >/dev/null; then
+              echo "OK: $HEALTH_URL"
               exit 0
             fi
             sleep 3
           done
-          echo "Health check gagal: $MINESENTIMENT_HEALTH_URL" >&2
+          echo "Health check gagal: $HEALTH_URL" >&2
           exit 1
