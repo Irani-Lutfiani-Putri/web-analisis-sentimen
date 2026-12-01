@@ -1,0 +1,124 @@
+{% extends 'base.html' %}
+{% block title %}Klasifikasi{% endblock %}
+{% block content %}
+{% set errors = field_errors|default({}) %}
+{% set values = form_values|default({}) %}
+<header class="page-header classification-page-header">
+  <div>
+    <p class="kicker">Klasifikasi SVM</p>
+    <h1>Klasifikasi Sentimen</h1>
+    <p>Pilih model SVM yang sudah dilatih di halaman Training Model, lalu klasifikasikan satu komentar atau unggah CSV komentar.</p>
+  </div>
+  {% if selected_model %}
+  <div class="classification-summary" aria-label="Ringkasan model">
+    <span class="classification-chip">
+      <span>Model</span>
+      <strong>#{{ selected_model.id }}</strong>
+    </span>
+    <span class="classification-chip">
+      <span>Status</span>
+      <strong>{{ 'Selesai' if selected_model.status == 'completed' else 'Terlatih' }}</strong>
+    </span>
+  </div>
+  {% endif %}
+</header>
+
+{% if error %}<p role="alert" class="notice">{{ error }}</p>{% endif %}
+
+{% if not models %}
+<section class="panel">
+  <h2>Belum ada model</h2>
+  <p role="status">Latih model terlebih dahulu di halaman <a href="{{ url_for('training.index') }}">Training Model</a>.</p>
+</section>
+{% else %}
+<section class="panel">
+  <h2>Pilih Model</h2>
+  <form method="get" action="{{ url_for('classification.index') }}">
+    <label for="model_id">Model tersimpan</label>
+    <select id="model_id" name="model_id">
+      {% for option in model_options %}
+      <option value="{{ option.id }}" {{ 'selected' if option.id == selected_model_id }}>{{ option.text }}</option>
+      {% endfor %}
+    </select>
+    <button type="submit" class="button">Gunakan Model</button>
+  </form>
+  {% if selected_model %}
+  <dl class="model-stats">
+    <div><dt>Dataset latih</dt><dd>#{{ selected_model.dataset_id }}</dd></div>
+    <div><dt>Rasio split</dt><dd>{{ selected_model.split_ratio }}</dd></div>
+    <div><dt>Data training</dt><dd>{{ selected_model.train_size }}</dd></div>
+    <div><dt>Data testing</dt><dd>{{ selected_model.test_size }}</dd></div>
+    <div><dt>Kelas</dt><dd>{{ (selected_model.split_config or {}).get('classes', classes)|join(', ') }}</dd></div>
+  </dl>
+  {% endif %}
+</section>
+
+<section class="classification-grid" aria-label="Klasifikasi komentar">
+  <article class="classification-card">
+    <div class="classification-card-header"><h2>Klasifikasi Satu Komentar</h2></div>
+    <form method="post" action="{{ url_for('classification.predict') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="model_id" value="{{ selected_model_id }}">
+      <label for="comment">Komentar</label>
+      <textarea id="comment" name="comment" rows="3" required>{{ values.get('comment', '') }}</textarea>
+      <button type="submit" class="button" data-progress="Mengklasifikasikan">Klasifikasikan</button>
+    </form>
+    {% if single_label %}
+    <div class="resolution" role="status">
+      <p><strong>Hasil:</strong> <span class="prediction-status">{{ single_label }}</span></p>
+      <p class="classification-hint">{{ single_text }}</p>
+    </div>
+    {% endif %}
+  </article>
+
+  <article class="classification-card">
+    <div class="classification-card-header"><h2>Klasifikasi Berkas CSV</h2></div>
+    <p class="classification-card-copy">Unggah CSV berisi kolom komentar. Model terpilih akan memberi label Positif, Netral, atau Negatif pada setiap baris.</p>
+    <form method="post" action="{{ url_for('classification.batch_predict') }}" enctype="multipart/form-data">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <input type="hidden" name="model_id" value="{{ selected_model_id }}">
+      <label for="batch_file">Berkas CSV (UTF-8)</label>
+      <input id="batch_file" name="file" type="file" accept=".csv,text/csv" required>
+      {% if errors.get('batch_file') %}<p class="field-error" role="alert">{{ errors['batch_file'] }}</p>{% endif %}
+      <label for="comment_column">Nama kolom komentar</label>
+      <input id="comment_column" name="comment_column" value="{{ values.get('comment_column', '') }}" placeholder="Contoh: komentar" required>
+      {% if errors.get('comment_column') %}<p class="field-error" role="alert">{{ errors['comment_column'] }}</p>{% endif %}
+      <button type="submit" class="button" data-progress="Mengklasifikasikan berkas">Klasifikasikan CSV</button>
+    </form>
+  </article>
+</section>
+
+{% if batch_result %}
+<section class="panel" id="hasil-klasifikasi">
+  <h2>Hasil Klasifikasi CSV</h2>
+  <p>Model #{{ selected_model_id }} memberi label pada {{ batch_total_rows }} komentar{% if batch_rejected %}; {{ batch_rejected }} baris dilewati karena kosong{% endif %}.</p>
+  <ul class="label-distribution" aria-label="Distribusi hasil klasifikasi">
+    {% for label in classes %}
+    <li>{{ label }}: {{ batch_result.counts.get(label, 0) }} komentar</li>
+    {% endfor %}
+  </ul>
+  <div class="results-table-wrap">
+    <table class="results-table">
+      <caption>Hasil prediksi sentimen per komentar</caption>
+      <thead>
+        <tr><th scope="col">No</th><th scope="col">Baris</th><th scope="col">Komentar</th><th scope="col">Prediksi</th></tr>
+      </thead>
+      <tbody>
+        {% for row in batch_rows %}
+        <tr>
+          <td>{{ loop.index }}</td>
+          <td>{{ row.row_number }}</td>
+          <td>{{ row.text }}</td>
+          <td><span class="prediction-status">{{ row.predicted_label }}</span></td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% if total_pages > 1 %}
+  <p class="classification-hint">Menampilkan {{ batch_rows|length }} dari {{ batch_total_rows }} komentar.</p>
+  {% endif %}
+</section>
+{% endif %}
+{% endif %}
+{% endblock %}

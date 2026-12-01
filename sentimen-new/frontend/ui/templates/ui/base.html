@@ -1,0 +1,11 @@
+{% load static %}<!doctype html>
+<html lang="id"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>Sentimen Freeport</title><link rel="stylesheet" href="{% static 'ui/site.css' %}?v=rose1">{% block head %}{% endblock %}</head>
+<body><a class="skip" href="#main">Lewati ke konten</a><header><nav aria-label="Navigasi utama">
+<a class="brand" href="{% url 'dashboard' %}"><span class="brand-mark">{% include "ui/icon.html" with name="gem" only %}</span><span>Sentimen Freeport<small>STUDIO ANALISIS</small></span></a>
+{% if user.is_authenticated %}{% with route=request.resolver_match.url_name %}<div class="nav-links">
+<a href="{% url 'dashboard' %}" {% if route == 'dashboard' %}aria-current="page"{% endif %}>{% include "ui/icon.html" with name="layout-dashboard" only %} Dashboard</a>
+<a href="{% url 'datasets' %}" {% if route == 'datasets' or route == 'dataset' %}aria-current="page"{% endif %}>{% include "ui/icon.html" with name="database" only %} Dataset</a>
+<a href="{% url 'runs' %}" {% if route == 'runs' or route == 'run' %}aria-current="page"{% endif %}>{% include "ui/icon.html" with name="chart-no-axes-column" only %} Hasil</a></div>{% endwith %}
+<form method="post" action="{% url 'logout' %}">{% csrf_token %}<button class="quiet">{% include "ui/icon.html" with name="log-out" only %} Keluar</button></form>{% endif %}
+</nav></header><main id="main">{% for msg in messages %}<p class="notice {{ msg.tags }}" role="status">{{ msg }}</p>{% endfor %}{% block body %}{% endblock %}</main>
+<footer>Sentimen Freeport <span>·</span> Prototipe penelitian</footer></body></html>

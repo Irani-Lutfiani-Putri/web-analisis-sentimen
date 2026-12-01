@@ -1,0 +1,18 @@
+{% extends "ui/base.html" %}{% block body %}<div class="auth-layout"><aside class="auth-intro"><span class="eyebrow">STUDIO ANALISIS</span><p class="display">Dari komentar<br>ke wawasan.</p><p>Telusuri percakapan tentang aktivitas pertambangan PT Freeport Indonesia melalui analisis sentimen komentar YouTube.</p><ul class="auth-points"><li>{% include "ui/icon.html" with name="database" only %}Dataset berlabel anotator</li><li>{% include "ui/icon.html" with name="cpu" only %}TF-IDF dan SVM</li></ul></aside><section class="auth"><span class="eyebrow">{% if registering %}AKUN BARU{% else %}AKUN PENELITIAN{% endif %}</span><h1>{% if registering %}Daftar akun{% else %}Masuk{% endif %}</h1><p class="auth-sub">{% if registering %}Buat akun untuk mulai menganalisis komentar YouTube.{% else %}Masuk untuk melanjutkan analisis sentimen Anda.{% endif %}</p><form method="post" novalidate>{% csrf_token %}{{ form.non_field_errors }}<div class="fields">{% for field in form %}<div class="field"><label for="{{ field.id_for_label }}">{{ field.label }}</label><div class="field-control">{% if field.name == "username" %}{% include "ui/icon.html" with name="user-round" only %}{% else %}{% include "ui/icon.html" with name="lock-keyhole" only %}{% endif %}{{ field }}<button type="button" class="toggle" data-toggle="{{ field.name }}" aria-controls="{{ field.id_for_label }}" aria-label="Tampilkan {{ field.label|lower }}">{% include "ui/icon.html" with name="eye" only %}</button></div>{{ field.errors }}{% if field.name == "password1" %}<div class="password-state" id="{{ field.id_for_label }}-state" aria-live="polite">Minimal 8 karakter.</div>{% elif field.help_text %}<div class="helptext" id="{{ field.id_for_label }}-help">{{ field.help_text|safe }}</div>{% endif %}</div>{% endfor %}</div>{% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}<button class="primary">{% if registering %}Buat akun{% else %}Masuk{% endif %}{% include "ui/icon.html" with name="arrow-right" only %}</button></form><p class="auth-switch">{% if registering %}Sudah punya akun? <a href="{% url 'login' %}">Masuk</a>{% else %}Belum punya akun? <a href="{% url 'register' %}">Daftar</a>{% endif %}</p></section></div><script>
+(function () {
+  var toggles = document.querySelectorAll('.toggle');
+  for (var i = 0; i < toggles.length; i++) {
+    toggles[i].addEventListener('click', function () {
+      var input = document.getElementById(this.getAttribute('aria-controls'));
+      if (!input) return;
+      var show = input.type === 'password';
+      input.type = show ? 'text' : 'password';
+      this.classList.toggle('on', show);
+      this.setAttribute('aria-pressed', String(show));
+    });
+  }
+  var first = document.querySelector('.field input[type="password"]');
+  var state = first && document.getElementById(first.id + '-state');
+  if (state) first.addEventListener('input', function () { state.textContent = this.value.length >= 8 ? 'Panjang kata sandi sudah memenuhi syarat.' : 'Minimal 8 karakter (' + this.value.length + ').'; });
+})();
+</script>{% endblock %}

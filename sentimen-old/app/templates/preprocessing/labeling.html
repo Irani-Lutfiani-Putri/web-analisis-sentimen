@@ -1,0 +1,42 @@
+{% extends 'base.html' %}
+{% block title %}Pelabelan Anotator{% endblock %}
+{% block content %}
+<header class="page-header">
+  <p class="kicker">Alur pengolahan</p>
+  <h1>Pelabelan Anotator</h1>
+  <p>Semua label berasal dari anotator manusia. Halaman ini merangkum cakupan label pada dataset aktif dan mengarahkan Anda ke halaman pelabelan.</p>
+</header>
+
+<section class="panel">
+  {% if dataset %}
+  <p>
+    Dataset aktif: {{ dataset.original_filename }}. {{ total_comments }} komentar.
+    {% if label_counts %}
+    Sudah dilabeli: Positif {{ label_counts.get('Positif', 0) }}, Netral {{ label_counts.get('Netral', 0) }},
+    Negatif {{ label_counts.get('Negatif', 0) }}.
+    {% else %}
+    Belum ada label anotator.
+    {% endif %}
+  </p>
+
+  <p>
+    Tidak ada pelabelan otomatis. Setiap komentar yang dipakai untuk melatih atau menguji model harus
+    diberi label Positif, Negatif, atau Netral oleh anotator melalui halaman Review dan Label.
+  </p>
+
+  <p class="result-count">
+    <a class="button" href="{{ labels_url }}">Buka Review dan Label{% if pending_review %} ({{ pending_review }}){% endif %}</a>
+  </p>
+  <p class="result-count">
+    {% if pending_review %}
+    {{ pending_review }} komentar belum memiliki label anotator.
+    {% else %}
+    Semua komentar sudah punya label anotator.
+    {% endif %}
+  </p>
+  <p><a href="{{ url_for('preprocessing.index', dataset_id=dataset.id) }}">Kembali ke Preprocessing</a></p>
+  {% else %}
+  <p role="status">Belum ada dataset. Impor CSV dari Dashboard.</p>
+  {% endif %}
+</section>
+{% endblock %}
