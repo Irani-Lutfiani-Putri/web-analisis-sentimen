@@ -79,6 +79,8 @@ STEMMING_OVERRIDES = {
 # Keep words that carry sentiment or are needed by the research examples.
 PROTECTED_STOPWORDS = NEGATIONS | {
     "kenapa", "hanya", "kalian", "banget", "tetap", "cuk", "amat",
+    "baik", "menuju", "keluar", "lainnya", "orang", "banyak", "lebih",
+    "terus",
 }
 
 # Fillers, English function words, and conjunctions not covered by Sastrawi.

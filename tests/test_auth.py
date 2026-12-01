@@ -83,6 +83,8 @@ def test_login_and_logout_session(client):
 
 
 def test_csrf_rejects_posts_without_token(monkeypatch):
+    if not os.environ.get("TEST_DATABASE_URL"):
+        pytest.skip("TEST_DATABASE_URL MySQL terpisah belum tersedia")
     monkeypatch.setenv("SECRET_KEY", "test-secret")
     monkeypatch.setenv("DATABASE_URL", os.environ["TEST_DATABASE_URL"])
     app = create_app()
@@ -92,6 +94,8 @@ def test_csrf_rejects_posts_without_token(monkeypatch):
 
 
 def test_register_with_valid_csrf_token(monkeypatch):
+    if not os.environ.get("TEST_DATABASE_URL"):
+        pytest.skip("TEST_DATABASE_URL MySQL terpisah belum tersedia")
     monkeypatch.setenv("SECRET_KEY", "test-secret")
     monkeypatch.setenv("DATABASE_URL", os.environ["TEST_DATABASE_URL"])
     app = create_app()
