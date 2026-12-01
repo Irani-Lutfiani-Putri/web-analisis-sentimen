@@ -119,14 +119,14 @@
           labels: labels,
           grid: { display: false },
           ticks: { color: '#1F2937', font: { size: 12 } },
-          title: { display: true, text: 'Label Prediksi', color: '#374151', font: { size: 13, weight: 'bold' } }
+          title: { display: true, text: 'Prediction', color: '#374151', font: { size: 13, weight: 'bold' } }
         },
         y: {
           type: 'category',
           labels: labels.slice().reverse(),
           grid: { display: false },
           ticks: { color: '#1F2937', font: { size: 12 } },
-          title: { display: true, text: 'Label Aktual', color: '#374151', font: { size: 13, weight: 'bold' } }
+          title: { display: true, text: 'Actual', color: '#374151', font: { size: 13, weight: 'bold' } }
         }
       },
       animation: { duration: 300 }
