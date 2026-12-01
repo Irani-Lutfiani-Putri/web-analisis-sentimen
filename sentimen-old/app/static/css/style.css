@@ -424,6 +424,20 @@ table a:hover{color:var(--color-primary)}
 .results-chart[data-confusion-values] {
   height: 380px;
 }
+/* Gambar PNG confusion matrix (matplotlib) di bawah grafik interaktif. */
+.confusion-figure { margin: 16px 0 4px; }
+.confusion-figure img {
+  display: block;
+  max-width: 100%;
+  height: auto;
+  border: 1px solid rgba(23, 27, 32, .12);
+  border-radius: 8px;
+}
+.confusion-figure figcaption {
+  font-size: 12.5px;
+  color: #6B7280;
+  margin-top: 6px;
+}
 .results-table-wrap { overflow-x: auto; }
 .results-table { min-width: 1050px; }
 .results-table th:nth-child(1),
