@@ -420,11 +420,7 @@ table a:hover{color:var(--color-primary)}
   position: relative;
   margin: 12px 0;
 }
-/* Heatmap confusion matrix butuh ruang lebih tinggi dari grafik batang. */
-.results-chart[data-confusion-values] {
-  height: 380px;
-}
-/* Gambar PNG confusion matrix (matplotlib) di bawah grafik interaktif. */
+/* Gambar PNG confusion matrix (matplotlib) di panel Hasil. */
 .confusion-figure { margin: 16px 0 4px; }
 .confusion-figure img {
   display: block;

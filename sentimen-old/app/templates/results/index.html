@@ -113,10 +113,6 @@
     {% if missing_result_classes %}
     <p class="classification-hint">Kelas {{ missing_result_classes|join(', ') }} tidak memiliki data pada eksperimen ini; baris dan kolomnya bernilai 0.</p>
     {% endif %}
-    <div class="results-chart" data-confusion-values="{{ matrix|map('join', ',')|join(';') }}">
-      <canvas id="confusion-chart" role="img" aria-label="Grafik confusion matrix SVM"></canvas>
-    </div>
-    <p class="classification-hint">Grafik: warna makin gelap berarti makin banyak komentar. Sel diagonal (kiri-atas ke kanan-bawah) adalah prediksi benar.</p>
     {% if run.evaluated_at %}
     <figure class="confusion-figure">
       <img src="{{ url_for('results.confusion_png', run_id=run.id) }}" alt="Gambar confusion matrix hasil evaluasi SVM (heatmap biru)" loading="lazy">
