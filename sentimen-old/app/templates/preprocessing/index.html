@@ -1,0 +1,135 @@
+{% extends 'base.html' %}
+{% block title %}Preprocessing{% endblock %}
+{% block content %}
+<header class="page-header">
+  <p class="kicker">Alur pengolahan</p>
+  <h1>Preprocessing</h1>
+  <p>Tahapan pembersihan dan normalisasi data teks sebelum klasifikasi.</p>
+</header>
+
+{% if error %}
+<p role="alert" class="notice">{{ error }}</p>
+{% endif %}
+{% if notice %}
+<p role="status" class="notice">{{ notice }}</p>
+{% endif %}
+
+<section class="panel">
+  <h2>Langkah-langkah Preprocessing</h2>
+  <ol class="preprocessing-stages" aria-label="Tahapan preprocessing">
+    <li>
+      <span class="stage-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" focusable="false"><path d="M4 7h16M7 12h10M9 17h6"/></svg>
+      </span>
+      <span>Cleaning</span>
+    </li>
+    <li>
+      <span class="stage-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" focusable="false"><path d="M5 18 10 6h4l5 12M7 14h10"/></svg>
+      </span>
+      <span>Case Folding</span>
+    </li>
+    <li>
+      <span class="stage-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" focusable="false"><rect x="4" y="4" width="6" height="6"/><rect x="14" y="4" width="6" height="6"/><rect x="4" y="14" width="6" height="6"/><rect x="14" y="14" width="6" height="6"/></svg>
+      </span>
+      <span>Tokenizing</span>
+    </li>
+    <li>
+      <span class="stage-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" focusable="false"><path d="M4 7h11m0 0-3-3m3 3-3 3M20 17H9m0 0 3-3m-3 3 3 3"/></svg>
+      </span>
+      <span>Normalisasi Kata</span>
+    </li>
+    <li>
+      <span class="stage-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" focusable="false"><path d="M4 6h16M7 12h10M10 18h4"/><path d="m17 16 3 3m0-3-3 3"/></svg>
+      </span>
+      <span>Stopword Removal</span>
+    </li>
+    <li>
+      <span class="stage-icon" aria-hidden="true">
+        <svg viewBox="0 0 24 24" focusable="false"><path d="M12 20V9M12 14c-4 0-7-2-7-6 4 0 7 2 7 6Zm0-3c4 0 7-2 7-6-4 0-7 2-7 6Z"/></svg>
+      </span>
+      <span>Stemming</span>
+    </li>
+  </ol>
+
+  {% if dataset %}
+  <form class="preprocessing-form" method="post" action="{{ url_for('preprocessing.run_preprocessing') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="dataset_id" value="{{ dataset.id }}">
+    <button type="submit" class="button" data-progress="Preprocessing teks">Jalankan Preprocessing</button>
+  </form>
+  {% endif %}
+
+  {% if dataset %}
+  <div class="preprocessing-toolbar">
+    <p class="preprocessing-count" role="status">
+      Total baris dataset: <strong>{{ all_rows }}</strong>
+      &middot; tampil: <strong>{{ comparisons|length }}</strong>
+      {% if total_filtered != comparisons|length %}
+      &middot; cocok filter: <strong>{{ total_filtered }}</strong>
+      {% endif %}
+    </p>
+    <nav class="pagination" aria-label="Navigasi halaman preprocessing">
+      <a class="page-link" href="{{ url_for('preprocessing.index', dataset_id=dataset.id, q=q, label=label) }}&per_page=0"
+         aria-disabled="{{ 'true' if showing_all else 'false' }}">Tampilkan semua</a>
+      {% if not showing_all %}
+      <a class="page-link" href="{{ url_for('preprocessing.index', dataset_id=dataset.id, q=q, label=label, per_page=per_page, page=page-1) }}"
+         aria-disabled="{{ 'true' if page <= 1 else 'false' }}">Sebelumnya</a>
+      <span>Halaman {{ page }} dari {{ total_pages }}</span>
+      <a class="page-link" href="{{ url_for('preprocessing.index', dataset_id=dataset.id, q=q, label=label, per_page=per_page, page=page+1) }}"
+         aria-disabled="{{ 'true' if page >= total_pages else 'false' }}">Berikutnya</a>
+      {% else %}
+      <span>Semua {{ comparisons|length }} baris ditampilkan</span>
+      <a class="page-link" href="{{ url_for('preprocessing.index', dataset_id=dataset.id, q=q, label=label, per_page=5) }}">Tampilkan 5 per halaman</a>
+      {% endif %}
+    </nav>
+  </div>
+  {% endif %}
+
+  {% if comparisons %}
+  <div class="preprocessing-comparison-wrap">
+    <table class="preprocessing-comparison">
+      <caption>Perbandingan komentar asli dan hasil setiap tahap preprocessing</caption>
+      <thead>
+        <tr>
+          <th scope="col">Komentar asli</th>
+          <th scope="col">Cleaning</th>
+          <th scope="col">Case Folding</th>
+          <th scope="col">Tokenizing</th>
+          <th scope="col">Normalisasi Kata</th>
+          <th scope="col">Stopword Removal</th>
+          <th scope="col">Stemming</th>
+          <th scope="col">Label</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for item in comparisons %}
+        <tr>
+          <td>{{ item.original }}</td>
+          <td>{{ item.cleaning or 'Kosong' }}</td>
+          <td>{{ item.case_folding or 'Kosong' }}</td>
+          <td>{{ item.tokenizing or 'Kosong' }}</td>
+          <td>{{ item.normalization or 'Kosong' }}</td>
+          <td>{{ item.stopword or 'Kosong' }}</td>
+          <td>{{ item.stemming or 'Kosong setelah preprocessing' }}</td>
+          <td>{{ item.label }}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% if dataset.status == 'processed' %}
+  <div class="preprocessing-next">
+    <a class="page-link" href="{{ url_for('training.index', dataset_id=dataset.id) }}">Lanjut ke Training Model <span aria-hidden="true">→</span></a>
+  </div>
+  {% endif %}
+  {% endif %}
+</section>
+
+{% if job_id %}
+<div data-job-watch="{{ job_id }}"></div>
+{% endif %}
+{% endblock %}
