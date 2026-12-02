@@ -73,6 +73,9 @@
       {% endif %}
     </p>
     <nav class="pagination" aria-label="Navigasi halaman preprocessing">
+      {% if comparisons %}
+      <a class="page-link" href="{{ url_for('preprocessing.download_processed', dataset_id=dataset.id) }}">Download Data</a>
+      {% endif %}
       <a class="page-link" href="{{ url_for('preprocessing.index', dataset_id=dataset.id, q=q, label=label) }}&per_page=0"
          aria-disabled="{{ 'true' if showing_all else 'false' }}">Tampilkan semua</a>
       {% if not showing_all %}

@@ -1,9 +1,14 @@
 """Text preprocessing and comment listing for the signed-in owner."""
+import csv
+import io
+from pathlib import Path
+
 from flask import (
-    Blueprint, abort, current_app, jsonify, redirect, render_template, request,
-    url_for,
+    Blueprint, Response, abort, current_app, jsonify, redirect, render_template,
+    request, url_for,
 )
 from flask_login import current_user, login_required
+from werkzeug.utils import secure_filename
 
 from app.extensions import db, limiter
 from app.models import Comment, Dataset
@@ -152,3 +157,48 @@ def job_status(job_id):
         abort(404)
     owned_dataset(job['dataset_id'])
     return jsonify({key: job.get(key) for key in ('id', 'kind', 'status', 'done', 'total', 'message')})
+
+
+@bp.get('/preprocessing/download')
+@login_required
+def download_processed():
+    """Download preprocessed comments (6 stages + label) as a UTF-8 CSV."""
+    dataset_id = request.args.get('dataset_id', type=int)
+    if not dataset_id:
+        abort(404)
+    dataset = owned_dataset(dataset_id)
+    comments = db.session.execute(
+        db.select(Comment)
+        .filter(Comment.dataset_id == dataset.id, Comment.cleaned_text.isnot(None))
+        .order_by(Comment.row_number, Comment.id)
+    ).scalars().all()
+    if not comments:
+        return redirect(url_for('preprocessing.index', dataset_id=dataset.id))
+    buffer = io.StringIO()
+    buffer.write('\ufeff')
+    writer = csv.writer(buffer)
+    writer.writerow([
+        'baris', 'komentar_asli', 'cleaning', 'case_folding',
+        'tokenizing', 'normalisasi_kata', 'stopword_removal',
+        'stemming', 'label',
+    ])
+    for c in comments:
+        stages = transform_stages(c.comment_text, stem=False)
+        writer.writerow([
+            c.row_number,
+            c.comment_text,
+            stages['cleaning'],
+            stages['case_folding'],
+            stages['tokenizing'],
+            stages['normalization'],
+            stages['stopword'],
+            c.cleaned_text,
+            c.sentiment_label or '',
+        ])
+    raw_stem = Path(dataset.original_filename or 'dataset').stem or 'dataset'
+    safe_stem = secure_filename(raw_stem) or 'dataset'
+    return Response(
+        buffer.getvalue(),
+        mimetype='text/csv; charset=utf-8',
+        headers={'Content-Disposition': f'attachment; filename="preprocessing_{safe_stem}.csv"'},
+    )

@@ -107,7 +107,7 @@ def test_preprocessing_comparison_shows_each_stage(dataset):
     ):
         assert header in html
     assert "tambang | bagus" in html
-    assert "Download" not in html
+    assert f"/preprocessing/download?dataset_id={dataset.id}" in html
     assert "Lanjut ke Training Model" in html
     assert f"/training?dataset_id={dataset.id}" in html
 
@@ -206,3 +206,41 @@ def test_preprocessing_show_all_lists_every_row(dataset):
     assert f"Semua {total} baris ditampilkan" in html
     assert "Tampilkan 5 per halaman" in html
     assert html.count('<tr>') >= total
+
+
+def test_preprocessing_download_csv(dataset):
+    """Processed rows can be downloaded as CSV and the button appears on the page."""
+    from app.services.preprocessing_service import PREPROCESSING_VERSION
+
+    with dataset.app.app_context():
+        db.session.execute(db.update(Comment).values(
+            cleaned_text='tambang bagus', preprocessing_version=PREPROCESSING_VERSION))
+        db.session.commit()
+
+    client = login(dataset.app, "visibility@test.local")
+    html = client.get(f"/preprocessing?dataset_id={dataset.id}").data.decode()
+    assert f"/preprocessing/download?dataset_id={dataset.id}" in html
+    assert ">Download Data<" in html
+
+    resp = client.get(f"/preprocessing/download?dataset_id={dataset.id}")
+    assert resp.status_code == 200
+    assert resp.mimetype == "text/csv"
+    assert "attachment;" in resp.headers.get("Content-Disposition", "")
+    body = resp.data.decode("utf-8-sig")
+    assert "baris,komentar_asli,cleaning,case_folding,tokenizing,normalisasi_kata,stopword_removal,stemming,label" in body
+    assert "tambang bagus" in body
+
+
+def test_preprocessing_download_redirects_when_unprocessed(dataset):
+    """Without processed rows, the download button is hidden and endpoint redirects."""
+    with dataset.app.app_context():
+        db.session.execute(db.update(Comment).values(cleaned_text=None))
+        db.session.commit()
+
+    client = login(dataset.app, "visibility@test.local")
+    html = client.get(f"/preprocessing?dataset_id={dataset.id}").data.decode()
+    assert ">Download Data<" not in html
+
+    resp = client.get(f"/preprocessing/download?dataset_id={dataset.id}")
+    assert resp.status_code == 302
+    assert f"/preprocessing?dataset_id={dataset.id}" in resp.headers["Location"]
