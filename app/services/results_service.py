@@ -10,17 +10,18 @@ PAGE_SIZE = 10
 
 def latest_completed_run(dataset_id, owner_id):
     query = db.select(ModelRun).filter(
-        ModelRun.user_id == owner_id,
         ModelRun.status == 'completed',
         ModelRun.evaluated_at.is_not(None),
     )
+    if owner_id is not None:
+        query = query.filter(ModelRun.user_id == owner_id)
     if dataset_id:
         query = query.filter(ModelRun.dataset_id == dataset_id)
     return db.session.execute(query.order_by(ModelRun.id.desc())).scalars().first()
 
 
 def _dataset(dataset_id, owner_id):
-    if not dataset_id:
+    if not dataset_id or owner_id is None:
         return None
     return db.session.execute(
         db.select(Dataset).filter_by(id=dataset_id, user_id=owner_id)
@@ -145,7 +146,12 @@ def build_results_context(dataset_id, owner_id, page):
         return context
 
     dataset = selected_dataset or db.session.get(Dataset, run.dataset_id)
-    selected_dataset = dataset if dataset and dataset.user_id == owner_id else None
+    if owner_id is not None:
+        selected_dataset = dataset if dataset and dataset.user_id == owner_id else None
+    else:
+        # Public context (owner_id=None): dataset metadata stays visible only
+        # as the run's fallback id; never attach another user's dataset row.
+        selected_dataset = None
     run_classes = _run_classes(run)
     preprocessing_version = _preprocessing_version(run)
     overall_distribution = {

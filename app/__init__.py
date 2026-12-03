@@ -16,6 +16,7 @@ from app.routes.classification import bp as classification_bp
 from app.routes.training import bp as training_bp
 from app.routes.results import bp as results_bp
 from app.routes.testing import bp as testing_bp
+from app.routes.public import bp as public_bp
 from app.routes.uploads import bp as uploads_bp
 from app import models  # register tables with SQLAlchemy metadata
 
@@ -51,6 +52,7 @@ def create_app():
     app.register_blueprint(training_bp)
     app.register_blueprint(results_bp)
     app.register_blueprint(testing_bp)
+    app.register_blueprint(public_bp)
     app.register_blueprint(uploads_bp)
 
     @app.get("/health/db")
