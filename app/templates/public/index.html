@@ -1,4 +1,4 @@
-{% extends 'base.html' %}{% block title %}Publik{% endblock %}{% block content %}{% block public_content %}
+{% extends 'base.html' %}{% block title %}Publik{% endblock %}{% block body_class %}public-page{% endblock %}{% block content %}{% block public_content %}
 <section class="page-header public-eval-header">
   <p class="kicker">Halaman Publik</p>
   <h1>Hasil Evaluasi &amp; Testing Model</h1>
@@ -39,7 +39,7 @@
 
 <section class="panel">
   <h2>Informasi Dataset</h2>
-  <dl class="model-stats results-info">
+  <dl class="model-stats results-info public-info">
     <div><dt>Data berlabel digunakan</dt><dd>{{ used_rows }}</dd></div>
     <div><dt>Rasio split</dt><dd>{{ run.split_ratio }}</dd></div>
     <div><dt>Data training</dt><dd>{{ run.train_size }}</dd></div>
@@ -55,6 +55,7 @@
 
 <section class="panel">
   <h2>Confusion Matrix</h2>
+  <div class="public-table-wrap">
   <table>
     <caption>Confusion matrix: baris aktual, kolom prediksi</caption>
     <thead>
@@ -73,10 +74,12 @@
       {% endfor %}
     </tbody>
   </table>
+  </div>
 </section>
 
 <section class="panel">
   <h2>Classification Report</h2>
+  <div class="public-table-wrap">
   <table>
     <caption>Metrik per kelas pada data testing</caption>
     <thead>
@@ -107,6 +110,7 @@
       {% endfor %}
     </tbody>
   </table>
+  </div>
 </section>
 {% endif %}
 {% endblock public_content %}{% endblock content %}
