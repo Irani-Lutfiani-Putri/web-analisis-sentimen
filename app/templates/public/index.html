@@ -1,0 +1,112 @@
+{% extends 'base.html' %}{% block title %}Publik{% endblock %}{% block content %}{% block public_content %}
+<section class="page-header public-eval-header">
+  <p class="kicker">Halaman Publik</p>
+  <h1>Hasil Evaluasi &amp; Testing Model</h1>
+  <p>Ringkasan evaluasi model SVM dan uji coba prediksi sentimen terhadap komentar YouTube tentang aktivitas pertambangan PT Freeport Indonesia.</p>
+</section>
+
+<section class="panel">
+  <h2>Testing Model (Uji Coba)</h2>
+  {% if public_result and public_result.error %}
+  <p class="notice" role="alert">{{ public_result.error }}</p>
+  {% elif public_result and public_result.label %}
+  <p role="status" class="public-test-result">Prediksi sentimen: <strong>{{ public_result.label }}</strong></p>
+  {% endif %}
+  <form method="post" action="{{ url_for('public.testing_single') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label for="public-comment">Komentar tentang aktivitas pertambangan PT Freeport Indonesia</label>
+    <textarea id="public-comment" name="comment" rows="4" placeholder="Contoh: Aktivitas tambang Freeport memberikan manfaat bagi masyarakat..." required>{{ public_result.text if public_result else '' }}</textarea>
+    <button type="submit" class="button">Uji Komentar</button>
+  </form>
+</section>
+
+{% if not run %}
+<section class="panel">
+  <h2>Belum ada hasil evaluasi</h2>
+  <p>Model SVM belum selesai dievaluasi. Hasil evaluasi akan tampil di halaman ini setelah proses training dan evaluasi selesai dijalankan.</p>
+</section>
+{% else %}
+<section class="panel">
+  <h2>Ringkasan Kinerja Model</h2>
+  <div class="classification-metrics">
+    <div><span>Accuracy</span><strong>{{ '%.4f'|format(run.accuracy|float) }}</strong></div>
+    <div><span>Precision</span><strong>{{ '%.4f'|format(run.precision_macro|float) }}</strong></div>
+    <div><span>Recall</span><strong>{{ '%.4f'|format(run.recall_macro|float) }}</strong></div>
+    <div><span>F1-Score</span><strong>{{ '%.4f'|format(run.f1_macro|float) }}</strong></div>
+  </div>
+  <p class="result-count">Eksperimen {{ run.experiment_name }} nomor {{ run.id }}{% if run.evaluated_at %}, dievaluasi {{ run.evaluated_at.strftime('%d-%m-%Y %H:%M') }}{% endif %}.</p>
+</section>
+
+<section class="panel">
+  <h2>Informasi Dataset</h2>
+  <dl class="model-stats results-info">
+    <div><dt>Data berlabel digunakan</dt><dd>{{ used_rows }}</dd></div>
+    <div><dt>Rasio split</dt><dd>{{ run.split_ratio }}</dd></div>
+    <div><dt>Data training</dt><dd>{{ run.train_size }}</dd></div>
+    <div><dt>Data testing (label anotator)</dt><dd>{{ run.test_size }}</dd></div>
+    <div><dt>Positif</dt><dd>{{ overall_distribution['Positif'] }}</dd></div>
+    <div><dt>Netral</dt><dd>{{ overall_distribution['Netral'] }}</dd></div>
+    <div><dt>Negatif</dt><dd>{{ overall_distribution['Negatif'] }}</dd></div>
+    <div><dt>Preprocessing</dt><dd>{{ preprocessing_version }}</dd></div>
+    <div><dt>SVM</dt><dd>{% if run.svm_config %}{{ run.svm_config['kernel'] }} / C={{ run.svm_config['C'] }}{% else %}-{% endif %}</dd></div>
+    <div><dt>Vocabulary TF-IDF</dt><dd>{{ run.tfidf_vocabulary_size }}</dd></div>
+  </dl>
+</section>
+
+<section class="panel">
+  <h2>Confusion Matrix</h2>
+  <table>
+    <caption>Confusion matrix: baris aktual, kolom prediksi</caption>
+    <thead>
+      <tr>
+        <th scope="col">Aktual / Prediksi</th>
+        {% for label in display_classes %}<th scope="col">{{ label }}</th>{% endfor %}
+      </tr>
+    </thead>
+    <tbody>
+      {% for label in display_classes %}
+      {% set row = matrix[loop.index0] %}
+      <tr>
+        <th>{{ label }}</th>
+        {% for value in row %}<td>{{ value }}</td>{% endfor %}
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+
+<section class="panel">
+  <h2>Classification Report</h2>
+  <table>
+    <caption>Metrik per kelas pada data testing</caption>
+    <thead>
+      <tr>
+        <th scope="col">Kelas</th>
+        <th scope="col">Precision</th>
+        <th scope="col">Recall</th>
+        <th scope="col">F1-Score</th>
+        <th scope="col">Support</th>
+      </tr>
+    </thead>
+    <tbody>
+      {% for row in report_rows %}
+      <tr>
+        <th>{{ row.label }}</th>
+        {% if row.available %}
+        <td>{{ '%.4f'|format(row.precision) }}</td>
+        <td>{{ '%.4f'|format(row.recall) }}</td>
+        <td>{{ '%.4f'|format(row.f1) }}</td>
+        <td>{{ row.support }}</td>
+        {% else %}
+        <td>Tidak ada data</td>
+        <td>Tidak ada data</td>
+        <td>Tidak ada data</td>
+        <td>0</td>
+        {% endif %}
+      </tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</section>
+{% endif %}
+{% endblock public_content %}{% endblock content %}
