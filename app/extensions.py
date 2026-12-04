@@ -38,4 +38,4 @@ def load_user(user_id):
 @login_manager.unauthorized_handler
 def unauthorized():
     from flask import redirect, url_for
-    return redirect(url_for("auth.login_hint"))
+    return redirect(url_for("auth.dashboard"))

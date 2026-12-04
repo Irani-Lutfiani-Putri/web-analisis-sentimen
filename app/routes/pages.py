@@ -1,8 +1,9 @@
-from flask import Blueprint, render_template
+from flask import Blueprint, redirect, url_for
 
 bp = Blueprint("pages", __name__)
 
+
 @bp.get("/")
 def landing():
-    return render_template("landing.html")
-
+    """The app opens straight on the dashboard (single-user mode, no login)."""
+    return redirect(url_for("auth.dashboard"))

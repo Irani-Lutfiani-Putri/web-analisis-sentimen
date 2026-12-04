@@ -19,6 +19,7 @@ from app.routes.testing import bp as testing_bp
 from app.routes.public import bp as public_bp
 from app.routes.uploads import bp as uploads_bp
 from app import models  # register tables with SQLAlchemy metadata
+from app.single_user import init_single_user
 
 
 
@@ -30,6 +31,9 @@ def create_app():
     login_manager.init_app(app)
     csrf.init_app(app)
     limiter.init_app(app)
+    # No login/registration pages: every request runs as the single owner
+    # account so the existing per-user scoping keeps working unchanged.
+    init_single_user(app)
 
     @app.errorhandler(413)
     def upload_too_large(error):
