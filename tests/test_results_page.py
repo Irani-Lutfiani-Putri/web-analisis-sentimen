@@ -84,11 +84,9 @@ def records(monkeypatch, tmp_path):
 
 def login(app):
     app.config['WTF_CSRF_ENABLED'] = False
-    client = app.test_client()
-    response = client.post('/login', data={
-        'email': 'results@test.local', 'password': 'secure-password-123',
-    })
-    assert response.status_code == 302
+    # Login page removed (single-user mode): sign in at session level.
+    from tests.helpers import login_email
+    client, _ = login_email(app, 'results@test.local')
     return client
 
 

@@ -70,22 +70,17 @@ def page(monkeypatch):
 
 
 def login(app, email):
-    client = app.test_client()
-    with client.session_transaction() as session:
-        session["csrf_token"] = "labels-nonce"
-    token = URLSafeTimedSerializer(app.secret_key, salt="wtf-csrf-token").dumps("labels-nonce")
-    response = client.post(
-        "/login",
-        data={"email": email, "password": "secure-password-123", "csrf_token": token},
-    )
-    assert response.status_code == 302
+    # Login page removed (single-user mode): sign in at session level.
+    from tests.helpers import login_email
+    client, token = login_email(app, email, 'labels-nonce')
     return client, token
 
 
-def test_login_required(page):
+def test_private_page_opens_without_login_page(page):
+    # No login page any more: the app auto-signs the single owner account.
     response = page.app.test_client().get("/labels")
-    assert response.status_code == 302
-    assert "/login" in response.headers["Location"]
+    assert response.status_code == 200
+    assert "/login" not in response.headers.get("Location", "")
 
 
 def test_labels_defaults_to_review_and_includes_unlabeled(page):

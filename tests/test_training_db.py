@@ -67,11 +67,9 @@ def records(monkeypatch, tmp_path):
 
 def login(app):
     app.config['WTF_CSRF_ENABLED'] = False
-    client = app.test_client()
-    response = client.post('/login', data={
-        'email': 'train@test.local', 'password': 'secure-password-123',
-    })
-    assert response.status_code == 302
+    # Login page removed (single-user mode): sign in at session level.
+    from tests.helpers import login_email
+    client, _ = login_email(app, 'train@test.local')
     return client
 
 
@@ -140,7 +138,9 @@ def test_staged_training_and_inference_routes_with_mysql(records):
     assert b'12 komentar valid; 1 ditolak' in batch.data
     for index in range(12):
         assert f'tambang memberi manfaat {index}'.encode() in batch.data
-    assert b'Halaman' not in batch.data
+    # No pagination on batch results ("Halaman X dari Y"); the sidebar link
+    # "Halaman Publik" is unrelated, so match the pagination wording only.
+    assert b'Halaman 1 dari' not in batch.data
 
     with app.app_context():
         assert db.session.scalar(db.select(db.func.count(ModelRun.id))) == 1

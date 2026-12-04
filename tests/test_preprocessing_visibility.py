@@ -63,15 +63,9 @@ def dataset(monkeypatch):
 
 
 def login(app, email):
-    client = app.test_client()
-    with client.session_transaction() as session:
-        session["csrf_token"] = "visibility-nonce"
-    token = URLSafeTimedSerializer(app.secret_key, salt="wtf-csrf-token").dumps("visibility-nonce")
-    response = client.post(
-        "/login",
-        data={"email": email, "password": "secure-password-123", "csrf_token": token},
-    )
-    assert response.status_code == 302
+    # Login page removed (single-user mode): sign in at session level.
+    from tests.helpers import login_email
+    client, _ = login_email(app, email, 'visibility-nonce')
     return client
 
 

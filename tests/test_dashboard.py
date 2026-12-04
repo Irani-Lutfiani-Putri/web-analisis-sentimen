@@ -44,8 +44,9 @@ def _seed(app, *, with_run):
 
 
 def _client(app):
-    client = app.test_client()
-    assert client.post('/login', data={'email': 'dashboard@test.local', 'password': 'secure-password-123'}).status_code == 302
+    # Login page removed (single-user mode): sign in at session level.
+    from tests.helpers import login_email
+    client, _ = login_email(app, 'dashboard@test.local')
     return client
 
 

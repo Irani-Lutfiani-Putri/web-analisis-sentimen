@@ -24,8 +24,15 @@ def client(monkeypatch, tmp_path):
         with web.session_transaction() as session:
             session["csrf_token"] = "test-upload-nonce"
         token = URLSafeTimedSerializer(app.secret_key, salt="wtf-csrf-token").dumps("test-upload-nonce")
-        web.post("/register", data={"full_name":"Peneliti", "email":"upload@example.test", "password":"rahasia-kuat-123", "csrf_token":token})
-        web.post("/login", data={"email":"upload@example.test", "password":"rahasia-kuat-123", "csrf_token":token})
+        # Login/register pages removed (single-user mode): create the owner and
+        # sign the client in at session level.
+        from app.models import User
+        from tests.helpers import login_as
+        owner = User(full_name="Peneliti", email="upload@example.test")
+        owner.set_password("rahasia-kuat-123")
+        db.session.add(owner)
+        db.session.commit()
+        login_as(web, owner.id)
         yield web, token
         db.session.remove()
         db.drop_all()

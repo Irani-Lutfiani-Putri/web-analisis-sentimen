@@ -30,11 +30,9 @@ def test_process_dataset_preserves_original_and_stores_cleaned(monkeypatch):
             assert 'tidak' in comment.cleaned_text.split()
             assert dataset.status == 'processed'
             app.config['WTF_CSRF_ENABLED'] = False
-            client = app.test_client()
-            assert client.post('/login', data={
-                'email': 'process@test.local',
-                'password': 'secure-password-123',
-            }).status_code == 302
+            # Login page removed (single-user mode): sign in at session level.
+            from tests.helpers import login_email
+            client, _ = login_email(app, 'process@test.local')
             page = client.get(f'/preprocessing?dataset_id={dataset.id}')
             assert page.status_code == 200
             assert b'preprocessing-stages' in page.data

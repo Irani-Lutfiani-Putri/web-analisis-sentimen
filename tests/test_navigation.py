@@ -24,12 +24,19 @@ def client(monkeypatch):
 
 
 def register_and_login(client, email="nav@test.local"):
-    assert client.post("/register", data={
-        "full_name": "Peneliti", "email": email, "password": "rahasia-kuat-123",
-    }).status_code == 302
-    assert client.post("/login", data={
-        "email": email, "password": "rahasia-kuat-123",
-    }).status_code == 302
+    """No login/register pages: the owner account is created directly."""
+    from app.models import User
+    from tests.helpers import login_as, user_id_for
+    with client.application.app_context():
+        user = db.session.execute(db.select(User).filter_by(email=email)).scalars().first()
+        if not user:
+            user = User()
+            user.full_name = "Peneliti"
+            user.email = email
+            user.set_password("rahasia-kuat-123")
+            db.session.add(user)
+            db.session.commit()
+    return login_as(client, user_id_for(client.application, email))
 
 
 def test_sidebar_has_no_role_or_labels_menu(client):
@@ -42,12 +49,15 @@ def test_sidebar_has_no_role_or_labels_menu(client):
     assert ">Review dan Label<" not in html
 
 
-def test_register_redirects_to_login(client):
-    response = client.post("/register", data={
-        "full_name": "Peneliti", "email": "login@test.local", "password": "rahasia-kuat-123",
-    })
-    assert response.status_code == 302
-    assert response.headers["Location"].endswith("/login")
+def test_login_and_register_routes_are_gone(client):
+    # Owner asked to remove the login and registration pages entirely.
+    assert client.get("/login").status_code == 404
+    assert client.get("/register").status_code == 404
+    assert client.post("/register", data={}).status_code == 404
+    # Root now opens the dashboard directly, with no sign-in step.
+    home = client.get("/")
+    assert home.status_code == 302
+    assert home.headers["Location"].endswith("/dashboard")
 
 
 def test_classification_guidance_points_to_labels(client):

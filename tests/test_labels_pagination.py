@@ -32,11 +32,8 @@ def paged(monkeypatch):
 
 
 def login(app, token='page-nonce'):
-    client = app.test_client()
-    with client.session_transaction() as session:
-        session['csrf_token'] = token
-    csrf = URLSafeTimedSerializer(app.secret_key, salt='wtf-csrf-token').dumps(token)
-    assert client.post('/login', data={'email': 'pager@test.local', 'password': 'secure-password-123', 'csrf_token': csrf}).status_code == 302
+    from tests.helpers import login_email
+    client, csrf = login_email(app, 'pager@test.local', token)
     return client, csrf
 
 
