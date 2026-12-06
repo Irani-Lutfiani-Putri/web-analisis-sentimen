@@ -1,0 +1,28 @@
+{% extends 'base.html' %}
+{% block title %}Beranda{% endblock %}
+{% block body_class %}landing-page{% endblock %}
+{% block content %}
+<header class="landing-header">
+  <a class="brand" href="{{ url_for('pages.landing') }}">ANALISIS SENTIMEN<br><small>PERTAMBANGAN PT FREEPORT INDONESIA</small></a>
+  <nav aria-label="Navigasi beranda">
+    <a href="#tentang">Tentang</a>
+    <a href="{{ url_for('public.index') }}">Coba Analisis</a>
+    <a class="landing-nav-cta" href="{{ url_for('auth.dashboard') }}">Dashboard</a>
+  </nav>
+</header>
+<section class="hero">
+  <p class="kicker">Komentar YouTube / Aktivitas pertambangan</p>
+  <h1>ANALISIS<br><span>SENTIMEN</span></h1>
+  <p>Analisis Sentimen Komentar YouTube terhadap Aktivitas Pertambangan PT Freeport Indonesia Menggunakan Algoritma Support Vector Machine.</p>
+  <a class="button" href="{{ url_for('auth.dashboard') }}">Mulai Analisis</a>
+</section>
+<section class="landing-info" id="tentang">
+  <div><p class="kicker">Tentang penelitian</p><h2>Memahami sentimen publik</h2>
+    <p>Aplikasi ini mengolah komentar YouTube tentang aktivitas pertambangan PT Freeport Indonesia melalui tahapan preprocessing dan klasifikasi Support Vector Machine.</p>
+  </div>
+  <div><p class="kicker">Alur analisis</p><h2>Dari data menjadi insight</h2>
+    <p>Unggah dataset, siapkan data, latih dan evaluasi model, lalu gunakan model untuk menguji komentar baru.</p>
+  </div>
+</section>
+<footer class="landing-footer">Analisis Sentimen · PT Freeport Indonesia</footer>
+{% endblock %}

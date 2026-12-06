@@ -904,3 +904,16 @@ table a:hover{color:var(--color-primary)}
 @media (max-width: 760px) {
   .public-info { grid-template-columns: 1fr; }
 }
+/* Beranda publik */
+.landing-page{background:var(--paper)}
+.landing-shell{max-width:1200px;margin:auto;padding:0 32px}
+.landing-header{display:flex;justify-content:space-between;align-items:center;gap:24px;padding:24px 0;border-bottom:1px solid var(--line)}
+.landing-header nav{align-items:center;gap:12px}
+.landing-header nav a{padding:8px 12px;border-radius:6px;text-decoration:none}
+.landing-header nav a:hover{background:var(--white);text-decoration:underline}
+.landing-header nav .landing-nav-cta{background:var(--ink);color:var(--white)}
+.landing-info{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:clamp(24px,6vw,80px);padding:40px 0;border-top:1px solid var(--line)}
+.landing-info>div{max-width:480px}
+.landing-info p:last-child{color:var(--muted)}
+.landing-footer{padding:24px 0;color:var(--muted);font-size:.85rem;border-top:1px solid var(--line)}
+@media(max-width:600px){.landing-shell{padding:0 20px}.landing-header{align-items:flex-start;flex-direction:column}.landing-header nav{gap:4px}.landing-header nav a{padding:8px}.landing-info{grid-template-columns:1fr;gap:16px}}
